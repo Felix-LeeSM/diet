@@ -7,6 +7,8 @@ okf_version: "0.2"
 * [diet Agent Guide](AGENTS.md) - Root guide for diet project shape, directory principles, required reading, hard privacy and cost rules, and development standards.
 * [.agents Guide](.agents/AGENTS.md) - Policy for repo-owned agent skills, the PR review subagent contract, and keeping workflow rules in directory-local guides.
 * [.github Guide](.github/AGENTS.md) - GitHub Actions boundaries, production Environment secrets, branch policy, and the manual-until-automated review gate for diet.
+* [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
+* [web Guide](web/AGENTS.md) - SvelteKit static frontend for diet, its build output, and the Biome, svelte-check, and Vitest commands that gate it.
 
 # Subdirectories
 

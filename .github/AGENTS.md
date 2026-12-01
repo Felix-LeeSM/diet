@@ -12,8 +12,11 @@ CI is the required project gate; do not depend on local git hooks.
 
 Planned workflows (`docs/plans/diet-mvp.md`, milestone M1 and M3):
 
-- PR checks: `go vet`, `go test ./...`, web `npm run check`, and agent-doc
-  structure checks.
+- PR checks (`.github/workflows/ci.yml`, in place): `scripts/ci/all.sh`, which
+  runs shellcheck, golangci-lint and `go test ./...`, and web `pnpm check`,
+  `pnpm lint` (Biome), `pnpm test`, `pnpm build`. Tool versions come from
+  `.mise.toml` through `jdx/mise-action`. Agent-doc structure checks are still
+  planned.
 - Image publish: a `v*` tag builds `linux/arm64` and pushes
   `haradwaith/diet:<tag>` with `DOCKERHUB_TOKEN`.
 - Deploy: `workflow_dispatch` only, default branch only, `production`

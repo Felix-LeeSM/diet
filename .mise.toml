@@ -1,0 +1,14 @@
+[tools]
+go = "1.26.11"
+node = "26.14.0"
+pnpm = "12.25.1"
+golangci-lint = "2.15.0"
+shellcheck = "0.11.0"
+
+[tasks.check]
+description = "Run every CI check locally"
+run = "scripts/ci/all.sh"
+
+[tasks.fmt]
+description = "Format Go and web sources"
+run = ["golangci-lint fmt ./...", "pnpm -C web lint:fix"]
