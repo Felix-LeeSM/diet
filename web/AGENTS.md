@@ -10,7 +10,10 @@ tags: [agent-guide, web]
 `web/` is the SvelteKit frontend. `@sveltejs/adapter-static` writes the site to
 `web/build/` (fallback page `200.html`, set in `web/vite.config.ts`), and the Go
 binary embeds and serves that output (`docs/plans/diet-mvp.md`, section 4).
-There is no separate frontend server in production.
+There is no separate frontend server in production. In development,
+`mise run web` serves on port 5173 and proxies `/api` to the Go server that
+`mise run api` starts on `DIET_ADDR` (default `:8080`), set in
+`web/vite.config.ts` `server.proxy`.
 
 - Tool versions: Node and pnpm are pinned in the repository-root `.mise.toml`
   and repeated in `web/package.json` (`packageManager`, `engines`).
