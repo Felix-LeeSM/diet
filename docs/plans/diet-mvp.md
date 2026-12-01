@@ -1,3 +1,11 @@
+---
+type: Plan
+title: diet MVP 계획
+description: 식단 앱 첫 버전의 목표, 범위, 확정 결정, 데이터 모델, 분석 흐름, 비용식, 마일스톤, 롤백, 완료 조건.
+tags: [plan, mvp]
+status: stable
+---
+
 # diet MVP 계획
 
 `diet.makana.cc` 식단 관리 웹앱의 첫 버전 스펙과 구현 순서다. 2026-12-02에 대화로 정한 결정과
