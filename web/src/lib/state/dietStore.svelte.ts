@@ -277,9 +277,15 @@ export class DietStore {
 			this.trainerViewingMember = false;
 			this.accountRoles = ['trainee'];
 		}
-		if (forceToday || (this.role === 'admin' && this.navTab === 'report')) {
+		if (
+			forceToday ||
+			(this.role === 'admin' && (this.navTab === 'report' || this.subView === 'detail'))
+		) {
 			this.navTab = 'today';
 			this.subView = 'main';
+		}
+		if (this.role === 'admin') {
+			this.dismissToast();
 		}
 		this.alertsFilter = 'all';
 	}
@@ -287,9 +293,12 @@ export class DietStore {
 	setRole(role: AccountRole, keepTab: boolean): void {
 		this.role = role;
 		this.trainerViewingMember = false;
-		if (!keepTab || (role === 'admin' && this.navTab === 'report')) {
+		if (!keepTab || (role === 'admin' && (this.navTab === 'report' || this.subView === 'detail'))) {
 			this.navTab = 'today';
 			this.subView = 'main';
+		}
+		if (role === 'admin') {
+			this.dismissToast();
 		}
 		const code: RoleViewCode = role === 'trainer' ? 'R2' : role === 'admin' ? 'R4' : 'R1';
 		this.sel = { ...this.sel, role: code };
@@ -991,8 +1000,7 @@ export class DietStore {
 	}
 
 	unreadCount(role?: AccountRole): number {
-		const list = role ? this.alertsForRole(role) : this.accessibleAlerts('all');
-		return list.filter((a) => !a.read).length;
+		return this.accessibleAlerts(role ?? 'all').filter((a) => !a.read).length;
 	}
 
 	markAllRead(): void {
@@ -1312,13 +1320,13 @@ export class DietStore {
 		if (this.authView !== 'app') {
 			return;
 		}
-		if (target === 'detail') {
+		if (target === 'detail' && this.role !== 'admin') {
 			if (this.role === 'trainer') {
 				this.trainerViewingMember = true;
 			}
 			this.navTab = 'today';
 			this.subView = 'detail';
-		} else if (target === 'lunch') {
+		} else if (target === 'lunch' && this.role !== 'admin') {
 			this.navTab = 'today';
 			this.subView = 'main';
 			this.p1Focus = 'lunch';

@@ -144,7 +144,7 @@ function handleInterceptClick(event: MouseEvent): void {
 				<InviteView {store} />
 			{:else if store.subView === 'alerts'}
 				<AlertsView {store} />
-			{:else if store.subView === 'detail'}
+			{:else if store.subView === 'detail' && store.role !== 'admin'}
 				<MealDetailView {store} />
 			{:else if store.navTab === 'report' && store.role !== 'admin'}
 				<ReportView {store} />

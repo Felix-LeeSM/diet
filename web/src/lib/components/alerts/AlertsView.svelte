@@ -25,7 +25,15 @@ function shortRoleLabel(role: AccountRole): string {
 <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
 	<section class="w-card" data-fb="알림함 · 최근 알림 목록">
 		<div class="card-head">
-			<h2 class="card-title">{multiRole ? '전체 알림함' : '회원 알림함'}</h2>
+			<h2 class="card-title">
+				{multiRole
+					? '전체 알림함'
+					: store.role === 'trainer'
+						? '트레이너 알림함'
+						: store.role === 'admin'
+							? '운영 알림함'
+							: '회원 알림함'}
+			</h2>
 			{#if multiRole && store.unreadCount() > 0}
 				<span class="card-sub tnum">안 읽음 {store.unreadCount()}</span>
 			{/if}

@@ -55,6 +55,19 @@ describe('DietStore 다중 역할 내비게이션 · 통합 알림', () => {
 		store.setRole('admin', true);
 		expect(store.role).toBe('admin');
 		expect(store.navTab).toBe('today');
+
+		// admin 모드에서는 식단 토스트 액션에서도 식사 상세로 진입하지 않는다
+		store.triggerToast(0);
+		store.actOnToast();
+		expect(store.subView).toBe('main');
+	});
+
+	it('보유하지 않은 역할의 알림은 unreadCount 및 accessibleAlerts에 포함하지 않는다', () => {
+		const store = new DietStore();
+		store.selectSwitcher('role', 'R1'); // ['trainee']
+		expect(store.unreadCount('trainer')).toBe(0);
+		expect(store.unreadCount('admin')).toBe(0);
+		expect(store.accessibleAlerts('admin')).toHaveLength(0);
 	});
 
 	it('다중 역할 계정은 보유 역할 전체 안 읽은 알림을 합산하고 타 역할 알림 열기 시 화면을 전환한다', () => {
