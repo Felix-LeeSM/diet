@@ -75,7 +75,7 @@ Grafana로 관측 push.
 
 ### 3.1 사용자 설명(`description`) 대응 케이스
 
-사용자가 업로드 시(사진 동반 또는 사진 0장 텍스트 전용) 적을 수 있는 설명 패턴과 앱/프롬프트 대응 기준이다(입력창 placeholder로 몫·제외·추가 음식 안내 제공).
+사용자가 업로드 시(사진 동반 또는 사진 0장 텍스트 전용) 적을 수 있는 설명 패턴과 앱/프롬프트 대응 기준이다. 업로드 입력창 placeholder로 4가지 힌트(인원·몫·대체·추가: `"예: 3명이서 나눠 먹음, 밥 반 공기만, 제로콜라, 사진에 없는 계란 1개 추가"`)를 안내하고, M2-4에서 아래 패턴별 대표 한국어 샘플(`testdata/`)로 프롬프트 출력 회귀를 확인한다.
 
 | 사용자 설명 예시 | 대응 방식 |
 |---|---|
@@ -209,7 +209,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 1. 식사 CRUD와 7일·미래 날짜 규칙(KST), 사진 0장+설명 필수 검증, 연결 trainer의 식사 업로드·재시도 권한, 설명 500자·음식명 100자 제한 → verify: `go test ./internal/meals/... -run 'TestWindow|TestFutureDate|TestSlotUnique|TestTextOnlyMeal|TestTrainerCanAnalyze'` (KST 자정 전후 경계 포함)
 2. 사진 파이프라인(크기·단변 280px 검사, 1000px 재인코딩, 400px 썸네일, 업로드), 사진·아바타 권한 중계(`ETag`/`304`), 삭제 대기열 → verify: `go test ./internal/photos/... -run 'TestRejectHugeDimensions|TestRejectNarrowImage|TestStripsEXIF|TestTrainerUnlinkedForbidden'`
 3. 작업 큐(점유·펜싱·만료·재시도), Jev 클라이언트(사진 0장 생략·예산 예약·정산·`TypeSafe-Danger-Zone-Images`·`description` 포함), 음식 확인 필요(`jev_score` 저장)·무시 진행(trainee·연결 trainer) → verify: `go test ./internal/analysis/... -run 'TestClaimLease|TestSkipJevWhenNoPhotos|TestJevBudgetReservation|TestJevRejectNeedsConfirmation|TestOverride'`
-4. Gemini 클라이언트(Flex 3회→표준 1회 120s, 기간·모델 단가표, 미등록 모델 거부), 예산 예약·정산(삭제/오류 경로 포함)·보류·재개 → verify: `go test ./internal/analysis/... -run 'TestFlexFallbackAfterThree|TestBudgetReservationConcurrent|TestBudgetHoldResume|TestUnknownTierChargedStandard|TestRejectUnlistedModel'`
+4. Gemini 클라이언트(Flex 3회→표준 1회 120s, 기간·모델 단가표, 미등록 모델 거부, 3.1절 대표 `description` 샘플 프롬프트 확인), 예산 예약·정산(삭제/오류 경로 포함)·보류·재개 → verify: `go test ./internal/analysis/... -run 'TestFlexFallbackAfterThree|TestBudgetReservationConcurrent|TestBudgetHoldResume|TestUnknownTierChargedStandard|TestRejectUnlistedModel'`
 5. 음식별 정정과 추가 음식 질의(`kind=item`), AI 원래 값 보존(소프트 삭제) → verify: `go test ./internal/meals/... -run 'TestCorrectionRecompute|TestAddedItemQuery|TestPreservesAIOriginal'`
 6. 댓글, 알림 생성 규칙(연결 해제된 trainer 제외), 알림 목록·읽음 처리 → verify: `go test ./internal/notify/... -run TestRecipients`
 7. 목표, 통계 API(일·주·월 합계, 점수·태그 집계, 캘린더) → verify: `go test ./internal/stats/...`
@@ -217,7 +217,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 ### M3. UI·통합 (PR 6~8)
 
-1. SvelteKit 화면: 로그인·비밀번호 변경, 하루 4칸 기록(사진 또는 설명만, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·댓글), 알림함, 시각화, 프로필, trainer 화면, admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
+1. SvelteKit 화면: 로그인·비밀번호 변경, 하루 4칸 기록(사진 또는 설명만, 설명 입력 placeholder 4종 힌트, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·`failed` 설명 수정 재분석·댓글), 알림함, 시각화, 프로필, trainer 화면, admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
 2. 브라우저 사진 축소(`1000px`)·회전 보정·HEIC 처리 → verify: `pnpm -C web test -- image-resize` (고정 EXIF 회전 샘플 포함)
 3. 운영 compose(`compose.yaml`: app·postgres(메이저 태그 고정)·caddy·alloy, mem_limit, caddy만 포트 공개), `Caddyfile` → verify: `docker compose config | grep -c 'published' ` 가 caddy의 2개뿐
 4. 배포 workflow(workflow_dispatch, production Environment, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
