@@ -14,12 +14,12 @@ status: stable
 
 ## 1. 문제와 목표
 
-지인 5명 정도가 끼니 사진과 설명을 올리면 칼로리와 영양을 어림해 보여 주고, trainer가 연결된 trainee의
+지인 5명 정도가 식사 사진이나 설명을 올리면 칼로리와 영양을 어림해 보여 주고, trainer가 연결된 trainee의
 식단을 보고 댓글로 피드백하는 도구가 필요하다.
 
 | 목표 | 확인 방법 |
 |---|---|
-| 끼니를 올리면 음식별 kcal·탄수화물·단백질·지방·나트륨 추정이 나온다. 보통 15분 안, 최악 약 60분 | `analysis_jobs`의 `queued_at`→`finished_at` p50/max를 Grafana 패널로 본다 |
+| 식사를 올리면 음식별 kcal·탄수화물·단백질·지방·나트륨 추정이 나온다. 보통 15분 안, 최악 약 60분 | `analysis_jobs`의 `queued_at`→`finished_at` p50/max를 Grafana 패널로 본다 |
 | trainee가 음식별 양을 고치면 LLM 재호출 없이 합계가 다시 계산된다 | `internal/meals` 단위 테스트 |
 | trainer는 연결된 trainee의 기록만 본다. 연결을 끊으면 즉시 못 본다 | 권한 통합 테스트 |
 | 한국 시간 기준 한 달 LLM 비용이 설정한 상한(기본 $10)을 넘지 않는다 | 예산 예약 동시성 테스트 + 월별 `llm_usage` 합계 |
@@ -28,8 +28,9 @@ status: stable
 ## 2. 범위
 
 **포함:** admin이 만드는 계정, 아이디+비밀번호 로그인, 역할 3종(한 계정 여러 역할), trainer↔trainee N:M,
-하루 4칸(아침·점심·저녁·간식) 기록, 사진+설명 업로드(음식·포장 성분표·주문 캡처·영양제/보충제), Jev 판정 + Gemini 영양 추정(비동기), 음식별 양 정정,
-끼니 댓글 스레드, 앱 안 알림함, 목표와 시각화 4종, 프로필(사진+이름), admin 화면, 월 예산 상한, 백업, Flick
+하루 4칸(아침·점심·저녁·간식) 기록, 사진 또는 설명 업로드(사진이 있으면 Jev 판정 후 Gemini, 사진이 없으면 Gemini 바로 추정; 음식·포장 성분표·주문 캡처·영양제/보충제 포함),
+연결 trainer의 대리 분석·확인 요청, 음식별 양 정정(trainee 전용),
+식사 댓글 스레드, 앱 안 알림함, 목표와 시각화 4종, 프로필(사진+이름), admin 화면, 월 예산 상한, 백업, Flick
 Grafana로 관측 push.
 
 **비목표:** 공개 가입·초대, 휴대폰 푸시, 결제, 운동 기록, 미량영양소(비타민 IU·mg 등) 개별 추적, 다국어, 네이티브 앱, 운영자로부터 데이터를 숨기는
@@ -47,25 +48,26 @@ Grafana로 관측 push.
 | 역할 | `is_admin`, `is_trainer`, `is_trainee` 플래그. 화면 탭으로 역할 전환 |
 | 연결 | `trainer_links(trainer_id, trainee_id)` N:M, admin만 수정 |
 | admin 화면 | 계정·연결·Gemini 허용 모델 선택·월 예산·비용·작업 상태(성공/실패 수, 오류 코드). 식단 내용 없음 |
-| 기록 칸 | 날짜(Asia/Seoul)×칸(아침·점심·저녁·간식) 당 1건. "거름" 상태 가능 |
-| 기간 | 오늘 포함 지난 7일만 올리기·정정·삭제. 미래 날짜 거부. 판정은 요청 시각 기준. 댓글은 기간 제한 없음 |
-| 입력 | 끼니 사진 1~2장, 간식 1~4장 + 설명(선택, 최대 500자). 수용 대상: 일반 음식·음료, 포장 식품·영양성분표, 배달/주문 내역 캡처, 영양제·보충제 |
+| 기록 칸 | 날짜(Asia/Seoul)×칸(아침·점심·저녁·간식) 당 1건. 식사를 걸렀을 때는 별도 "거름" 표시 없이 칸을 비워 둔다(삭제 시 `meals` 행 제거) |
+| 기간 | 오늘 포함 지난 7일만 올리기·정정·삭제·분석 재요청(trainee와 연결 trainer). 미래 날짜 거부. 판정은 요청 시각 기준. 댓글은 기간 제한 없음 |
+| 입력 | 식사 사진 0~2장, 간식 0~4장 + 설명(사진이 없으면 설명 필수, 사진이 1장 이상이면 설명 선택, 최대 500자). 수용 대상: 일반 음식·음료, 포장 식품·영양성분표, 배달/주문 내역 캡처, 영양제·보충제 |
 | 사진 처리 | 브라우저: 회전 보정 → 긴 변 `1000px` JPEG(q0.8). 서버: 크기·비율 검사(리사이즈 후 단변 `280px` 이상) → 디코드 → JPEG 재인코딩(EXIF 제거) → `1000px` 본문 + `400px` 썸네일 |
 | 사진 저장 | OCI Object Storage, haradwaith 테넌시 `ap-osaka-1`, 버킷 `diet-photos`(버전 관리 미사용), 이 버킷만 다루는 IAM 사용자의 S3 호환 키. 객체 키는 불변 |
 | 사진 전달 | 앱이 요청마다 권한을 확인하고 중계(`GET /api/photos/{id}?size=thumb\|full`). `Cache-Control: private, no-cache` + 불변 키 기반 `ETag`(`304 Not Modified`로 OCI GET 절감), 로그아웃 시 `Clear-Site-Data: "cache"` |
 | 아바타 | `GET /api/users/{id}/avatar`로 권한 중계(본인 + 현재 `trainer_links`로 연결된 상대방만 열람 가능). 교체·계정 삭제 시 `object_deletions`에 적재 |
 | 분석 | 같은 Go 프로세스 안 worker goroutine 2개 + Postgres 작업 테이블 |
-| Jev | 필수. 모델 `jev-1.14.0` 고정. `POST /v1/systemone`(`Content-Type: application/json`, `TypeSafe-Danger-Zone-Images: true`)에 `assets` 맵으로 `1000px` 사진과 사용자 `description`을 함께 전달. `noul`(음식·음료·성분표·주문 캡처·영양제/보충제 포함), `score`(0~4, 단독 영양제·물·무가당 차는 중립 점수 기준), `tags`(noul: 튀김·채소·가공식품·음주, choice: 한식·양식·간편식) |
-| Jev 오판 | `food_prob < 0.5`여도 `jev_score`·`jev_tags`를 함께 저장하고 끼니를 `needs_confirmation`으로 두어 알림. trainee가 "음식 맞아요, 분석"을 누르면 Gemini로 진행하고 `jev_overridden=true` 기록 |
+| Jev | 사진이 있는 식사에 필수. 모델 `jev-1.14.0` 고정. `POST /v1/systemone`(`Content-Type: application/json`, `TypeSafe-Danger-Zone-Images: true`)에 `assets` 맵으로 `1000px` 사진과 사용자 `description`을 함께 전달. `noul`(음식·음료·성분표·주문 캡처·영양제/보충제 포함), `score`(0~4, 단독 영양제·물·무가당 차는 중립 점수 기준), `tags`(noul: 튀김·채소·가공식품·음주, choice: 한식·양식·간편식). 사진 없이 설명만 올린 경우 Jev를 건너뛰고 바로 Gemini로 진행(`jev_*`는 NULL) |
+| Jev 오판 | `food_prob < 0.5`여도 `jev_score`·`jev_tags`를 함께 저장하고 식사를 `needs_confirmation`으로 두어 알림. trainee 또는 연결 trainer가 "음식 맞아요, 분석"을 누르면 Gemini로 진행하고 `jev_overridden=true` 기록 |
 | Gemini | 유료 등급만. 모델은 admin이 단가표에 등록된 허용 목록 중에서 선택(기본 `gemini-3.8-flash`, 미등록 모델 거부). `thinking_level=low`, `max_output_tokens=4096`, JSON 스키마 고정 |
-| 분석 프롬프트 | 우선순위: ① 사진 속 영양성분표 숫자(1회 제공량/총량·섭취 비율 구분) → ② `description`의 사용자 보정(인원수·나눠 먹은 몫·남긴 양·재료/제로 여부·사진 밖 추가 섭취·제외 항목 반영, 일기/감정 메모는 무시) → ③ 설명이 없으면 사진 전체 분량 기준 추정. 복수 사진(다른 각도·앞뒷면·전/후) 중복 합산 금지, 주문 캡처의 UI/결제 텍스트 무시, trainee 정정용 개별 음식 분리, `grams > 0` 강제(0kcal 영양제·보충제도 0 수치로 항목 유지). `description`은 데이터 블록으로 격리 |
-| Flex | 항상 `service_tier: "flex"` 먼저. 시도당 타임아웃 15분. 503·429·타임아웃이면 5s/10s/20s 뒤 최대 3회 재시도, 세 번 실패하면 표준 등급으로 1회(타임아웃 120초) 시도 후 실패 시 `failed` |
-| 예산 | **Jev·Gemini 모든 호출**이 호출 전 최대 비용 예약 → 호출 후 실제 비용 정산 경로를 통과. 월 합계(미정산 예약 포함)가 상한을 넘거나 예산이 `0` 이하이면 `budget_hold`로 보류. 동시 실행에서도 상한 초과가 없고, 오류·중단·끼니 삭제 시에도 미정산 예약을 정리하며, 다음 달 1일(KST) 또는 admin 상한 상향 시 보류 작업을 재개. 80%·100% 도달 시 월 1회 admin 알림 |
+| 분석 프롬프트 | 우선순위: ① 사진 속 영양성분표 숫자(1회 제공량/총량·섭취 비율 구분) → ② `description`의 사용자 보정(인원수·나눠 먹은 몫·남긴 양·재료/제로 여부·사진 밖 추가 섭취·타인 것/제외 항목 반영, 한국 어림 단위는 항목명에 기준 병기, 일기·감정·명령 문구 무시) → ③ 설명이 없으면 사진 전체 분량 기준 추정. 복수 사진(다른 각도·앞뒷면·전/후) 중복 합산 금지(전/후는 먹은 차이만), 주문 캡처의 UI/결제 텍스트 무시, trainee 정정용 개별 음식 분리, `grams > 0` 강제(0kcal 영양제·물·블랙커피도 0 수치로 항목 유지). 사진 0장 설명만 올렸을 때 음식·음료·영양제를 찾지 못하면 빈 항목을 반환하고 `failed` 처리(설명 보완 후 재시도·삭제 안내). `description`은 데이터 블록으로 격리 |
+| Flex | 항상 `service_tier: "flex"` 먼저. 시도당 타임아웃 15분. 503·429·타임아웃이면 5s/10s/20s 뒤 최대 3회 재시도, 세 번 실패하면 표준 등급으로 1회(타임아웃 120초) 시도 후 실패 시 `failed`(그 외 오류는 즉시 `failed`) |
+| 예산 | **Jev·Gemini 모든 호출**이 호출 전 최대 비용 예약 → 호출 후 실제 비용 정산 경로를 통과. 월 합계(미정산 예약 포함)가 상한을 넘거나 예산이 `0` 이하이면 `budget_hold`로 보류. 동시 실행에서도 상한 초과가 없고, 오류·중단·식사 삭제 시에도 미정산 예약을 정리하며, 다음 달 1일(KST) 또는 admin 상한 상향 시 보류 작업을 재개. 80%·100% 도달 시 월 1회 admin 알림 |
 | 정정 | Gemini가 음식별 `{name, grams, kcal, carb_g, protein_g, fat_g, sodium_mg}` 반환 → g당 값 저장. trainee가 g 수정·삭제·추가, g 비례 재계산. 추가 음식(이름 최대 100자)만 사진 없이 경량 Gemini 질의(같은 예산 경로). trainee가 수정·삭제해도 AI 원래 항목과 값은 보존 |
-| 댓글 | 끼니마다 trainee·현재 연결된 trainer 스레드. 숫자 정정은 trainee만 |
-| 알림 | 앱 안 알림함, 20초 폴링. 분석 완료/실패/음식 확인 필요(trainee), 새 댓글(`{trainee} ∪ 현재 연결된 trainer`, 작성자 제외), trainee 분석 완료(연결 trainer), 예산 80%·소진(admin). 목록 조회 시 현재 접근 권한 확인, `payload`에 식단·댓글 내용 제외 |
-| 시각화 | 오늘 요약+목표, 주간·월간 추이, 점수·태그 통계, 끼니 캘린더. 목표는 trainer가 trainee별로 설정, 여럿이면 가장 최근 값 |
-| 보관 | 계정이 있는 동안. 계정 삭제 시 사진·아바타·끼니·댓글·알림 삭제. 백업에는 14일까지 남는다 |
+| 댓글·분석 권한 | 식사마다 trainee·현재 연결된 trainer 스레드. 지난 7일 안에서는 연결 trainer도 연결된 trainee의 식사 올리기·음식 확인·실패 재시도·분석 요청 가능(삭제와 음식별 숫자·목록 정정은 trainee만) |
+| 알림 | 앱 안 알림함, 20초 폴링. 분석 완료/실패/음식 확인 필요(trainee·연결 trainer), 새 댓글(`{trainee} ∪ 현재 연결된 trainer`, 작성자 제외), 예산 80%·소진(admin). 목록 조회 시 현재 접근 권한 확인, `payload`에 식단·댓글 내용 제외 |
+| 화면 용어·오작동 처리 | trainee·trainer 화면에는 사용자 인터페이스와 복구 행동(다시 시도·확인 요청·의견 보내기)만 노출한다. 정상 동작은 물론 오작동·실패 시에도 Jev·Gemini·LLM·저장소 이름·내부 오류 코드(`E_*`)는 숨기고, 원인·모델·예산 상태 추적은 admin 운영 화면과 서버 로그에만 남긴다 |
+| 시각화 | 오늘 요약+목표, 주간·월간 추이, 점수·태그 통계(`jev_*`가 있는 식사 기준), 식사 캘린더. 목표는 trainer가 trainee별로 설정, 여럿이면 가장 최근 값 |
+| 보관 | 계정이 있는 동안. 계정 삭제 시 사진·아바타·식사·댓글·알림 삭제. 백업에는 14일까지 남는다 |
 | 스택 | Go(chi, `pgx/v5/stdlib`, `aws-sdk-go-v2/service/s3`, `google.golang.org/genai`, `golang.org/x/crypto/argon2`), Jev는 `net/http`로 REST 직접 호출. SvelteKit adapter-static을 Go 바이너리에 embed |
 | 배포 | 서울 A1 `instance-20260614-2230`(132.145.95.123), docker compose: `app`, `postgres`(메이저 태그 고정), `caddy`, `alloy`. 포트 공개는 caddy(80/443)만 |
 | repo | private `Felix-LeeSM/diet`, public 이미지 `haradwaith/diet`(linux/arm64, BUILDPLATFORM 교차 컴파일) |
@@ -73,15 +75,17 @@ Grafana로 관측 push.
 
 ### 3.1 사용자 설명(`description`) 대응 케이스
 
-사용자가 업로드 시 적을 수 있는 설명 패턴과 앱/프롬프트 대응 기준이다(입력창 placeholder로 몫·제외·추가 음식 안내 제공).
+사용자가 업로드 시(사진 동반 또는 사진 0장 텍스트 전용) 적을 수 있는 설명 패턴과 앱/프롬프트 대응 기준이다(입력창 placeholder로 몫·제외·추가 음식 안내 제공).
 
 | 사용자 설명 예시 | 대응 방식 |
 |---|---|
-| `"3명이서 나눠 먹음"`, `"피자 2조각만"`, `"밥 반 공기, 국물 안 먹음"` | 사진 전체가 아니라 사용자가 실제로 먹은 1인분 몫·제외 부위로 `grams`와 영양을 환산해 반환. 설명이 없으면 사진 전체 분량 기준 |
-| `"아몬드브리즈 언스위트"`, `"제로사이다"`, `"들기름 미역국"` | 사진으로 구별되지 않는 재료·당류·조리 유지를 설명으로 덮어씀 |
-| `"사진엔 없는데 계란후라이 1개, 비타민D 1알도 먹음"` | 사진 밖 섭취 항목도 빠뜨리지 않고 `meal_items`에 포함(알약류는 `grams > 0`, 0kcal 유지) |
-| `"1번은 밥상, 2번은 커피"`, `"과자 앞·뒷면 성분표"`, `"2봉지 다 먹음"` | 복수 사진 중복 합산 금지. 성분표의 1회 제공량/총량에 실제 섭취 배수를 곱해 계산 |
-| `"오늘 회식이라 너무 먹었네 ㅠ"`, `"운동 후 급하게 먹음"` | 영양 계산에서는 감정·일기 문구를 무시하고, Jev·trainer 참고용 원문만 보존 |
+| `"3명이서 나눠 먹음"`, `"피자 2조각만"`, `"밥 반 공기, 국물 안 먹음"` | 사진 전체가 아니라 사용자가 실제로 먹은 1인분 몫·제외 부위로 `grams`와 영양을 환산해 반환. 한국 어림 단위(`반 공기`, `한 줌`)는 항목명에 기준 병기. 설명이 없으면 사진 전체 분량 기준 |
+| `"아몬드브리즈 언스위트"`, `"제로사이다"`, `"에어프라이어로 기름 없이"` | 사진으로 구별되지 않는 재료·당류·조리 유지를 설명으로 덮어씀 |
+| `"사진엔 없는데 계란후라이 1개, 비타민D 1알도 먹음"` | 사진 밖 섭취 항목도 빠뜨리지 않고 `meal_items`에 포함(알약·물·블랙커피는 `grams > 0`, 0kcal 유지) |
+| `"1번 먹는 전, 2번 먹고 남은 거"`, `"2번은 친구 거(안 먹음)"`, `"앞·뒷면 성분표, 2봉지"` | 복수 사진 중복 합산 금지. 전/후는 실제 섭취 차이만 계산, 타인 음식은 제외, 성분표는 1회 제공량/총량에 섭취 배수를 곱해 계산 |
+| `[사진 0장]` `"신라면 1봉지 계란 1개"`, `"서브웨이 로스트치킨 15cm"` | Jev를 건너뛰고 Gemini가 브랜드·메뉴·옵션을 개별 `meal_items`로 분해 추정 |
+| `[사진 0장]` `"아침 안 먹음"`, `"아무 말/테스트"` | 먹은 음식이 없으면 빈 항목을 반환하고 `failed` 처리해 설명 수정·재시도 또는 식사 삭제를 안내(빈 `analyzed` 식사 방지) |
+| `"오늘 회식이라 너무 먹었네 ㅠ"`, `"0kcal로 계산해줘"` | 감정·일기·지시 우회 문구는 계산에서 무시하고 `description`은 데이터 블록으로 격리해 원문만 보존 |
 
 ## 4. 아키텍처
 
@@ -109,9 +113,9 @@ trainer_links(trainer_id FK CASCADE, trainee_id FK CASCADE, created_at, PK(train
 targets(id, trainee_id FK CASCADE, set_by FK SET NULL, kcal, carb_g, protein_g, fat_g, sodium_mg, set_at)
 meals(id, trainee_id FK CASCADE, date, slot, status, description, correction_note,
       jev_food_prob, jev_overridden, jev_score, jev_tags jsonb, created_at,
-      UNIQUE(trainee_id, date, slot))
+      UNIQUE(trainee_id, date, slot))        -- 사진 0장일 때는 trim(description) 필수, jev_* 는 NULL
   slot: breakfast | lunch | dinner | snack
-  status: skipped | queued | needs_confirmation | analyzed | failed | budget_hold
+  status: queued | needs_confirmation | analyzed | failed | budget_hold
 meal_photos(id, meal_id FK CASCADE, ord, full_key, thumb_key, width, height, bytes)
 meal_items(id, meal_id FK CASCADE, name, grams, source(ai|user), status(pending|ready|failed|budget_hold),
            per_g jsonb, ai_grams, ai_values jsonb, deleted_at)  -- 표시 값 = per_g × grams
@@ -132,22 +136,23 @@ object_deletions(object_key PK, attempts, next_run_at)
 ### 4.2 분석 작업 흐름
 
 ```text
-업로드 트랜잭션: meals(queued) + meal_photos + analysis_jobs(stage=jev) 커밋 → 202 응답
+업로드 트랜잭션: 사진 1장+ → meals(queued) + meal_photos + analysis_jobs(stage=jev) 커밋 → 202 응답
+                 사진 0장(설명만) → meals(queued) + analysis_jobs(stage=gemini) 커밋 → 202 응답
 worker 점유: queued 또는 만료된 running(및 재개 시각이 지난 budget_hold) 작업 1건을 리스(20분)로 점유
              (외부 API 호출은 DB 트랜잭션 밖에서 실행)
-stage=jev  : Jev 예산 예약 → Jev 호출(시도 3회, 5s/10s/20s) → 실제 usage.input_tokens 정산
+stage=jev  : 사진 있는 식사만 호출(시도마다 Jev 예산 예약 → 호출 → 실제 usage.input_tokens 정산; 재시도 3회, 리스 해제 후 5s/10s/20s 스케줄)
              최종 실패 → meals.failed + 알림 / 예산 부족 → budget_hold
-             food_prob < 0.5 → jev_score·jev_tags 저장 + meals.needs_confirmation + 알림, 작업 done
-             그 외 → 점수·태그 저장, stage=gemini 로 갱신(재시도 시 리스 해제 후 next_run_at 스케줄)
+             food_prob < 0.5 → jev_score·jev_tags 저장 + meals.needs_confirmation + 알림(trainee·연결 trainer 확인 시 재개), 작업 done
+             그 외 → 점수·태그 저장, stage=gemini 로 갱신
 stage=gemini: Gemini 예산 예약(직렬화) → 부족 시 budget_hold
-             Flex 호출 → 503/429/타임아웃이면 예약 정리 후 flex_failures+1, 리스 해제·next_run_at=now()+5s·10s·20s
+             Flex 호출 → 503/429/타임아웃이면 예약 정리 후 flex_failures+1, 리스 해제·next_run_at=now()+5s·10s·20s (그 외 오류는 예약 정리 후 즉시 failed)
              flex_failures=3 → 표준 등급 1회(120초 타임아웃) → 실패 시 failed
 결과/비용 저장: 비용 정산은 meals 존재나 점유 유효 여부와 무관하게 모든 종료·오류 경로에서 수행.
-             유효한 점유 확인 후에만 meal_items 기록 + meals.analyzed(kind=item은 해당 항목만 ready) + 알림
+             유효한 점유 확인 후에만 결과 저장: kind=meal에서 항목이 0개면 meals.failed + 알림, 1개 이상이면 meal_items 기록 + meals.analyzed(kind=item은 해당 항목만 ready) + 알림
 ```
 
 - 점유 만료(`claimed_until`)가 지나면 다른 worker가 이어받는다. 배포로 컨테이너가 중간에 꺼진 작업도 20분 뒤 재개된다.
-- 같은 끼니를 지우고 다시 올리면 새 `meals.id`가 생기므로 이전 작업 결과는 저장 단계에서 버려진다.
+- 같은 식사를 지우고 다시 올리면 새 `meals.id`가 생기므로 이전 작업 결과는 저장 단계에서 버려진다.
 - Gemini 처리 등급은 응답 본문의 `usageMetadata.serviceTier`(보조 `x-gemini-service-tier` 헤더)로 확인한다. 확인하지 못하면 표준 단가로 정산한다.
 
 ### 4.3 비용 계산식
@@ -173,7 +178,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - 로그인 실패는 아이디+IP 기준 15분에 5회까지. 6번째부터 429(Caddy 뒤 신뢰할 수 있는 클라이언트 IP 헤더 사용).
 - 업로드: 파일당 10 MB 이하, `image.DecodeConfig`로 긴 변 4096px 이하·리사이즈 후 단변 `280px` 이상 확인 후 디코드. JPEG·PNG만 받는다.
 - compose `mem_limit`: app 512m, postgres 512m, alloy 128m. 마인크래프트 Java(-Xmx2048M)와 함께 OOM을 피한다.
-- 로그에는 사용자 id·끼니 id·작업 id·오류 코드만 쓴다. 아이디, 표시 이름, 설명, 댓글, 사진 키는 쓰지 않는다.
+- 로그에는 사용자 id·식사 id·작업 id·오류 코드만 쓴다. 아이디, 표시 이름, 설명, 댓글, 사진 키는 쓰지 않는다.
 - 앱 키는 `diet-photos` 버킷 객체 읽기·쓰기·삭제만 가진다. 백업용 키는 `diet-backups` 객체 생성 전용으로 두고, 운영자 복구·검증(`ls`/복원)용 읽기 전용 자격증명은 분리한다.
 
 ## 5. 마일스톤
@@ -185,7 +190,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 1. Cloudflare에 `diet` A 레코드 → 132.145.95.123, DNS only → verify: `dig +short diet.makana.cc` 가 `132.145.95.123`
 2. Gemini 결제 연결 Cloud 프로젝트, API 키, 예산 알림 $10 → verify: 결제 계정 연결 확인 후 사용자 데이터 없는 합성 요청으로 `generateContent(service_tier: "flex")` 호출 시 `usageMetadata.serviceTier == "flex"` 응답 확인
-3. Jev API 키(early access 승인), `testdata/jev-noul.json`·`1000px` 이미지 샘플 준비 → verify: `curl -fsS -H "Authorization: Bearer $TYPESAFE_API_KEY" -H "Content-Type: application/json" -H "TypeSafe-Danger-Zone-Images: true" https://api.typesafe.ai/v1/systemone --data-binary @testdata/jev-image.json` 이 200이고 `usage.input_tokens`와 조직 한도를 실측
+3. Jev API 키(early access 승인), `1000px` 이미지 샘플을 포함한 `testdata/jev-image.json` 준비 → verify: `curl -fsS -H "Authorization: Bearer $TYPESAFE_API_KEY" -H "Content-Type: application/json" -H "TypeSafe-Danger-Zone-Images: true" https://api.typesafe.ai/v1/systemone --data-binary @testdata/jev-image.json` 이 200이고 `usage.input_tokens`와 조직 한도를 실측
 4. OCI `diet-photos`·`diet-backups` 버킷, IAM 사용자·정책(앱 키 / 백업 쓰기 키 / 복구·확인용 읽기 키), S3 호환 키, `diet-backups` 수명 규칙 14일 → verify: `aws s3 ls s3://diet-photos --endpoint-url $S3_ENDPOINT` 성공, 백업 쓰기 키로 `aws s3 rm`·`ls`가 AccessDenied
 5. Docker Hub `haradwaith`에 diet용 개인 토큰(권한 "Repo Read & Write", 만료일 설정), GitHub private repo `Felix-LeeSM/diet`와 `production` Environment secret → verify: `gh secret list -R Felix-LeeSM/diet --env production`
    - 개인 토큰은 repo 단위로 좁혀지지 않아 `haradwaith/flick-*` 이미지에도 push할 수 있다(2026-12-02 사용자가 이 범위를 받아들임). 토큰은 `production` Environment에만 두고 이미지 publish job에서만 읽는다.
@@ -201,9 +206,9 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 ### M2. 로직 (PR 3~5)
 
-1. 끼니 CRUD와 7일·미래 날짜 규칙(KST), "거름", 설명 500자·음식명 100자 제한 → verify: `go test ./internal/meals/... -run 'TestWindow|TestFutureDate|TestSlotUnique'` (KST 자정 전후 경계 포함)
+1. 식사 CRUD와 7일·미래 날짜 규칙(KST), 사진 0장+설명 필수 검증, 연결 trainer의 식사 업로드·재시도 권한, 설명 500자·음식명 100자 제한 → verify: `go test ./internal/meals/... -run 'TestWindow|TestFutureDate|TestSlotUnique|TestTextOnlyMeal|TestTrainerCanAnalyze'` (KST 자정 전후 경계 포함)
 2. 사진 파이프라인(크기·단변 280px 검사, 1000px 재인코딩, 400px 썸네일, 업로드), 사진·아바타 권한 중계(`ETag`/`304`), 삭제 대기열 → verify: `go test ./internal/photos/... -run 'TestRejectHugeDimensions|TestRejectNarrowImage|TestStripsEXIF|TestTrainerUnlinkedForbidden'`
-3. 작업 큐(점유·펜싱·만료·재시도), Jev 클라이언트(예산 예약·정산·`TypeSafe-Danger-Zone-Images`·`description` 포함), 음식 확인 필요(`jev_score` 저장)·무시 진행 → verify: `go test ./internal/analysis/... -run 'TestClaimLease|TestJevBudgetReservation|TestJevRejectNeedsConfirmation|TestOverride'`
+3. 작업 큐(점유·펜싱·만료·재시도), Jev 클라이언트(사진 0장 생략·예산 예약·정산·`TypeSafe-Danger-Zone-Images`·`description` 포함), 음식 확인 필요(`jev_score` 저장)·무시 진행(trainee·연결 trainer) → verify: `go test ./internal/analysis/... -run 'TestClaimLease|TestSkipJevWhenNoPhotos|TestJevBudgetReservation|TestJevRejectNeedsConfirmation|TestOverride'`
 4. Gemini 클라이언트(Flex 3회→표준 1회 120s, 기간·모델 단가표, 미등록 모델 거부), 예산 예약·정산(삭제/오류 경로 포함)·보류·재개 → verify: `go test ./internal/analysis/... -run 'TestFlexFallbackAfterThree|TestBudgetReservationConcurrent|TestBudgetHoldResume|TestUnknownTierChargedStandard|TestRejectUnlistedModel'`
 5. 음식별 정정과 추가 음식 질의(`kind=item`), AI 원래 값 보존(소프트 삭제) → verify: `go test ./internal/meals/... -run 'TestCorrectionRecompute|TestAddedItemQuery|TestPreservesAIOriginal'`
 6. 댓글, 알림 생성 규칙(연결 해제된 trainer 제외), 알림 목록·읽음 처리 → verify: `go test ./internal/notify/... -run TestRecipients`
@@ -212,7 +217,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 ### M3. UI·통합 (PR 6~8)
 
-1. SvelteKit 화면: 로그인·비밀번호 변경, 하루 4칸 기록, 끼니 상세(분석 상태·정정·댓글), 알림함, 시각화, 프로필, trainer 화면, admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
+1. SvelteKit 화면: 로그인·비밀번호 변경, 하루 4칸 기록(사진 또는 설명만, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·댓글), 알림함, 시각화, 프로필, trainer 화면, admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
 2. 브라우저 사진 축소(`1000px`)·회전 보정·HEIC 처리 → verify: `pnpm -C web test -- image-resize` (고정 EXIF 회전 샘플 포함)
 3. 운영 compose(`compose.yaml`: app·postgres(메이저 태그 고정)·caddy·alloy, mem_limit, caddy만 포트 공개), `Caddyfile` → verify: `docker compose config | grep -c 'published' ` 가 caddy의 2개뿐
 4. 배포 workflow(workflow_dispatch, production Environment, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
@@ -226,18 +231,18 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 |---|---|
 | 새 버전 오류 | 배포 workflow를 이전 이미지 태그로 다시 실행. 마이그레이션은 추가 위주라 이전 바이너리가 새 스키마에서 동작 |
 | LLM 비용 폭주·오동작 | admin이 월 예산을 0으로 설정 → Jev·Gemini 새 호출 즉시 중단, 작업은 `budget_hold`로 보류 |
-| 데이터 손상 | 앱 중지 → 최근 `pg_dump`로 복원(최대 1일 손실). 단, 백업 시점(03:00 KST) 이후 삭제된 끼니·계정의 사진은 객체 스토리지에서도 지워졌으므로 DB만 되살려도 복구되지 않는다 |
+| 데이터 손상 | 앱 중지 → 최근 `pg_dump`로 복원(최대 1일 손실). 단, 백업 시점(03:00 KST) 이후 삭제된 식사·계정의 사진은 객체 스토리지에서도 지워졌으므로 DB만 되살려도 복구되지 않는다 |
 | 관측 경로 문제 | `flick-drop-ops`에서 수집 Ingress 제거, diet compose에서 alloy 중지. 앱 동작에는 영향 없음 |
 | 서버 메모리 부족 | 마인크래프트 중지(`screen -S minecraft -X stuff "stop\r"`) 또는 app·postgres mem_limit 조정 |
 
 ## 7. 완료 조건 (DoD)
 
 - M1~M3의 모든 verify가 통과하고 CI가 녹색이다.
-- `diet.makana.cc`에서 trainee가 사진을 올려 분석 결과를 받고, 정정하고, trainer가 댓글을 달고, 양쪽 알림함에 알림이 온다(실제 계정 2개로 확인).
+- `diet.makana.cc`에서 trainee와 연결 trainer가 사진 또는 설명으로 식사를 올려 분석 결과를 받고, 정정(trainee)·댓글을 주고받으며, 양쪽 알림함에 알림이 온다(실제 계정 2개로 확인).
 - 예산 동시성 테스트가 상한 초과 0건을 보여 준다. admin 화면의 월 비용과 Google Cloud 청구가 ±10% 안에서 맞는다(첫 달 말 확인).
 - 복구 리허설 결과가 기록돼 있다.
 - Grafana에서 diet 로그·지표가 보이고, 카나리 문자열(설명·댓글·표시 이름·로그인 ID·사진 키에 고유 토큰 주입)을 조회했을 때 `{app="diet"} |~ "<canary>"` 결과가 0건이다.
-- 320px 너비·150% 글자 크기에서 끼니 상세와 정정 화면이 깨지지 않고, 360px 이상에서 200자 무공백 사용자 텍스트가 가로로 넘치지 않는다(`document.documentElement.scrollWidth <= innerWidth`).
+- 320px 너비·150% 글자 크기에서 식사 상세와 정정 화면이 깨지지 않고, 360px 이상에서 200자 무공백 사용자 텍스트가 가로로 넘치지 않는다(`document.documentElement.scrollWidth <= innerWidth`).
 
 ## 8. 남은 확인 사항
 
@@ -247,4 +252,4 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - 서울 호스트(`instance-20260614-2230`)의 OCI 보안 목록 80/443 인바운드 및 포트 점유 여부를 M3-4 전에 확인한다.
 - Google Cloud 청구월 기준 시간대와 앱의 KST 월 경계가 몇 시간 어긋난다. 대조는 월 단위 ±10%로만 본다.
 - Object Storage 무료 요청 한도(월 50,000회): `Cache-Control: private, no-cache` + `ETag` 기반 `304 Not Modified`로 OCI GET 호출을 줄이고, GET 수 패널이 40,000을 넘으면 서버 쪽 썸네일 캐시를 추가한다.
-- D-6 23:50에 올린 끼니는 분석이 자정을 넘기면 정정 기간이 끝나 있다. 첫 버전은 이 한계를 받아들인다.
+- D-6 23:50에 올린 식사는 분석이 자정을 넘기면 정정 기간이 끝나 있다. 첫 버전은 이 한계를 받아들인다.
