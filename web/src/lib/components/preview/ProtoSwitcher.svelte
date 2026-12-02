@@ -51,12 +51,10 @@ const AXES: AxisConfig[] = [
 	},
 	{
 		key: 'report',
-		label: '리포트 시안 (4종)',
+		label: '리포트 시안 (2종)',
 		options: [
 			{ code: 'D3', label: 'D3 · 영역 추세선', note: '선택 시 리포트 탭으로 바로 이동' },
-			{ code: 'D1', label: 'D1 · 목표 대역 막대' },
-			{ code: 'D2', label: 'D2 · 탄단지 균형' },
-			{ code: 'D4', label: 'D4 · 4식사 습관 매트릭스' }
+			{ code: 'D1', label: 'D1 · 목표 대역 막대' }
 		]
 	},
 	{

@@ -16,12 +16,11 @@ describe('reports', () => {
 			return;
 		}
 
-		// When: 목표 1750 kcal, 단백질 90g 기준으로 요약 계산
-		const summary = summarizeReport(cma, cma.week, 1750, 90);
+		// When: 목표 1750 kcal 기준으로 요약 계산
+		const summary = summarizeReport(cma.week, 1750);
 
 		// Then: 미기록 1일과 목표 하한(1488) 미만(1440, 620)을 제외한 4일 달성
 		expect(summary.loggedDaysCount).toBe(6);
-		expect(summary.loggedMealsCount).toBe(17);
 		expect(summary.minKcal).toBe(620);
 		expect(summary.maxKcal).toBe(1710);
 		expect(summary.avgKcal).toBe(Math.round((1520 + 1680 + 1440 + 1710 + 1640 + 620) / 6));

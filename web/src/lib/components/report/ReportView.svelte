@@ -35,7 +35,7 @@ const goalFat = $derived(
 );
 const summary = $derived(
 	dataset
-		? summarizeReport(dataset, points, goalKcal, goalProtein)
+		? summarizeReport(points, goalKcal)
 		: {
 				avgKcal: 0,
 				avgProtein: 0,
@@ -46,13 +46,8 @@ const summary = $derived(
 				bandLow: 1700,
 				bandHigh: 2100,
 				kcalHitCount: 0,
-				proteinHitCount: 0,
 				loggedDaysCount: 0,
-				loggedMealsCount: 0,
-				avgScore: '-',
-				carbPct: 0,
-				protPct: 0,
-				fatPct: 0
+				avgScore: '-'
 			}
 );
 const geom = $derived(buildChartGeometry(points, goalKcal));
@@ -197,241 +192,146 @@ function calCellToneClass(cell: ReportCalendarCell): string {
 			</div>
 		</div>
 
-		{#if variant === 'D1' || variant === 'D3'}
-			<div class="hero-block tnum">
-				<div class="hero-top-row">
-					<span class="card-sub hero-kicker">
-						{store.reportPeriod === 'week' ? '일평균 열량' : '주간 일평균'}
-					</span>
-					<span class="hero-status tnum">
-						적정 {summary.kcalHitCount}/{points.length}{store.reportPeriod === 'week' ? '일' : '주'}
-					</span>
-				</div>
-				<div class="hero-val-row">
-					<strong class="kcal-big">{formatNum(summary.avgKcal)}</strong>
-					<span class="kcal-unit">kcal</span>
-					<span class="kcal-goal trunc">/ 목표 {formatNum(goalKcal)}</span>
-				</div>
+		<div class="hero-block tnum">
+			<div class="hero-top-row">
+				<span class="card-sub hero-kicker">
+					{store.reportPeriod === 'week' ? '일평균 열량' : '주간 일평균'}
+				</span>
+				<span class="hero-status tnum">
+					적정 {summary.kcalHitCount}/{points.length}{store.reportPeriod === 'week' ? '일' : '주'}
+				</span>
 			</div>
+			<div class="hero-val-row">
+				<strong class="kcal-big">{formatNum(summary.avgKcal)}</strong>
+				<span class="kcal-unit">kcal</span>
+				<span class="kcal-goal trunc">/ 목표 {formatNum(goalKcal)}</span>
+			</div>
+		</div>
 
-			<div class="chart-stage">
-				<svg
-					viewBox="0 0 320 146"
-					class="report-svg"
-					aria-label={variant === 'D1' ? '열량 목표 대역 막대 차트' : '섭취 열량 추세선 차트'}
-				>
-					{#if variant === 'D3'}
-						<defs>
-							<linearGradient id="dietTrendFill" x1="0" y1="0" x2="0" y2="1">
-								<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18" />
-								<stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
-							</linearGradient>
-						</defs>
-					{/if}
-					<rect
-						x="36"
-						y={geom.bandTop}
-						width="276"
-						height={geom.bandHeight}
-						rx="4"
-						fill="var(--heat-1-bg)"
-						opacity="0.72"
-					/>
-					<line
-						x1="36"
-						y1="132"
-						x2="312"
-						y2="132"
-						stroke="var(--hairline)"
-						stroke-width="1"
-					/>
-					<text x="30" y={geom.yFor(geom.ticks[0] ?? 2400) + 3} text-anchor="end" class="axis-txt tnum">
-						{tickLabel(geom.ticks[0] ?? 2400)}
-					</text>
-					<text x="30" y={geom.goalY + 3} text-anchor="end" class="axis-txt tnum">목표</text>
-					<text x="30" y="135" text-anchor="end" class="axis-txt tnum">0</text>
-					<line
-						x1="36"
-						y1={geom.goalY}
-						x2="312"
-						y2={geom.goalY}
-						stroke="var(--ink-3)"
-						stroke-width="1"
-						stroke-dasharray="3 3"
-						opacity="0.4"
-					/>
-					{#if variant === 'D1'}
-						{#each points as pt, idx (pt.id)}
-							{@const cx = geom.xCenters[idx] ?? 50}
-							{@const barY = geom.yFor(pt.kcal)}
-							{@const barH = Math.max(4, 132 - barY)}
-							<rect
-								x={cx - geom.barWidth / 2}
-								y={pt.kcal > 0 ? barY : 128}
-								width={geom.barWidth}
-								height={pt.kcal > 0 ? barH : 4}
-								rx="6"
-								fill={barFill(pt.kcal)}
-								opacity={idx === selectedIdx ? 1 : 0.55}
-							/>
-							<text
-								x={cx}
-								y="144"
-								text-anchor="middle"
-								class="axis-txt {idx === selectedIdx ? 'is-selected' : ''}"
-							>
-								{pt.shortLabel}
-							</text>
-						{/each}
-					{:else}
-						{#if geom.smoothAreaPath}
-							<path d={geom.smoothAreaPath} fill="url(#dietTrendFill)" />
-						{/if}
-						{#if geom.smoothLinePath}
-							<path
-								d={geom.smoothLinePath}
-								fill="none"
-								stroke="var(--accent)"
-								stroke-width="2.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						{/if}
-						{#each points as pt, idx (pt.id)}
-							{@const cx = geom.xCenters[idx] ?? 50}
-							{@const cy = geom.yFor(pt.kcal)}
-							{#if pt.kcal > 0}
-								{#if idx === selectedIdx}
-									<circle cx={cx} cy={cy} r="9" fill="var(--heat-2-bg)" opacity="0.85" />
-								{/if}
-								<circle
-									cx={cx}
-									cy={cy}
-									r={idx === selectedIdx ? 5 : 3.25}
-									fill={idx === selectedIdx ? 'var(--accent)' : 'var(--card)'}
-									stroke="var(--accent)"
-									stroke-width="2"
-								/>
-							{/if}
-							<text
-								x={cx}
-								y="144"
-								text-anchor="middle"
-								class="axis-txt {idx === selectedIdx ? 'is-selected' : ''}"
-							>
-								{pt.shortLabel}
-							</text>
-						{/each}
-					{/if}
-				</svg>
-				<div class="chart-hit-layer" aria-label="차트 시점 선택">
+		<div class="chart-stage">
+			<svg
+				viewBox="0 0 320 146"
+				class="report-svg"
+				aria-label={variant === 'D1' ? '열량 목표 대역 막대 차트' : '섭취 열량 추세선 차트'}
+			>
+				{#if variant === 'D3'}
+					<defs>
+						<linearGradient id="dietTrendFill" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18" />
+							<stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+						</linearGradient>
+					</defs>
+				{/if}
+				<rect
+					x="36"
+					y={geom.bandTop}
+					width="276"
+					height={geom.bandHeight}
+					rx="4"
+					fill="var(--heat-1-bg)"
+					opacity="0.72"
+				/>
+				<line
+					x1="36"
+					y1="132"
+					x2="312"
+					y2="132"
+					stroke="var(--hairline)"
+					stroke-width="1"
+				/>
+				<text x="30" y={geom.yFor(geom.ticks[0] ?? 2400) + 3} text-anchor="end" class="axis-txt tnum">
+					{tickLabel(geom.ticks[0] ?? 2400)}
+				</text>
+				<text x="30" y={geom.goalY + 3} text-anchor="end" class="axis-txt tnum">목표</text>
+				<text x="30" y="135" text-anchor="end" class="axis-txt tnum">0</text>
+				<line
+					x1="36"
+					y1={geom.goalY}
+					x2="312"
+					y2={geom.goalY}
+					stroke="var(--ink-3)"
+					stroke-width="1"
+					stroke-dasharray="3 3"
+					opacity="0.4"
+				/>
+				{#if variant === 'D1'}
 					{#each points as pt, idx (pt.id)}
-						<button
-							type="button"
-							class="svg-hit-col"
-							aria-pressed={selectedIdx === idx}
-							aria-label="{pt.fullLabel} {formatNum(pt.kcal)} kcal"
-							onclick={() => {
-								selectedIdx = idx;
-							}}
-						></button>
-					{/each}
-				</div>
-			</div>
-		{:else if variant === 'D2'}
-			<div class="hero-block tnum">
-				<div class="hero-top-row">
-					<span class="card-sub hero-kicker">탄·단·지 열량 비중</span>
-					<span class="hero-status tnum">단백 달성 {summary.proteinHitCount}/{points.length}</span>
-				</div>
-				<div class="hero-val-row">
-					<strong class="kcal-big">{summary.carbPct}:{summary.protPct}:{summary.fatPct}</strong>
-					<span class="kcal-unit">%</span>
-					<span class="kcal-goal trunc">/ 단백 {summary.avgProtein}g</span>
-				</div>
-			</div>
-
-			<div class="macro-bars-wrap" role="group" aria-label="일별 탄단지 비율">
-				{#each points as pt, idx (pt.id)}
-					{@const totalH = Math.max(8, Math.min(100, Math.round((pt.kcal / (goalKcal * 1.25)) * 100)))}
-					<button
-						type="button"
-						class="macro-col-btn"
-						aria-pressed={selectedIdx === idx}
-						aria-label="{pt.fullLabel} 탄 {pt.carb}g 단 {pt.protein}g 지 {pt.fat}g"
-						onclick={() => {
-							selectedIdx = idx;
-						}}
-					>
-						<div class="macro-track">
-							{#if pt.kcal > 0}
-								<div class="macro-stack" style="height:{totalH}%">
-									<div style="flex:{pt.fat * 9};background:var(--macro-fat)"></div>
-									<div style="flex:{pt.protein * 4};background:var(--macro-prot)"></div>
-									<div style="flex:{pt.carb * 4};background:var(--macro-carb)"></div>
-								</div>
-							{:else}
-								<div class="macro-empty-dot"></div>
-							{/if}
-						</div>
-						<span class="macro-lbl tnum">{pt.shortLabel}</span>
-						<span class="macro-sub tnum">{pt.kcal > 0 ? `${pt.protein}g` : '-'}</span>
-					</button>
-				{/each}
-			</div>
-
-			<div class="ratio-legend tnum">
-				<span class="legend-item">
-					<span class="legend-dot" style="background:var(--macro-carb)"></span>탄 {summary.avgCarb}g
-				</span>
-				<span class="legend-item">
-					<span class="legend-dot" style="background:var(--macro-prot)"></span>단 {summary.avgProtein}g
-				</span>
-				<span class="legend-item">
-					<span class="legend-dot" style="background:var(--macro-fat)"></span>지 {summary.avgFat}g
-				</span>
-			</div>
-		{:else}
-			<div class="hero-block tnum">
-				<div class="hero-top-row">
-					<span class="card-sub hero-kicker">평균 식사 점수</span>
-					<span class="hero-status tnum">기록 {summary.loggedMealsCount}끼</span>
-				</div>
-				<div class="hero-val-row">
-					<strong class="kcal-big">{summary.avgScore}</strong>
-					<span class="kcal-unit">/ 4.0</span>
-					<span class="kcal-goal trunc">/ 일평균 {formatNum(summary.avgKcal)} kcal</span>
-				</div>
-			</div>
-
-			<div class="habit-table">
-				<div class="habit-head">
-					<span>{store.reportPeriod === 'week' ? '날짜' : '주차'}</span>
-					<span>아</span><span>점</span><span>저</span><span>간</span>
-					<span style="text-align:right">kcal</span>
-				</div>
-				{#each points as pt, idx (pt.id)}
-					<button
-						type="button"
-						class="habit-row tnum"
-						aria-pressed={selectedIdx === idx}
-						onclick={() => {
-							selectedIdx = idx;
-						}}
-					>
-						<span class="trunc" style="font-weight:700;text-align:left" title={pt.fullLabel}>
+						{@const cx = geom.xCenters[idx] ?? 50}
+						{@const barY = geom.yFor(pt.kcal)}
+						{@const barH = Math.max(4, 132 - barY)}
+						<rect
+							x={cx - geom.barWidth / 2}
+							y={pt.kcal > 0 ? barY : 128}
+							width={geom.barWidth}
+							height={pt.kcal > 0 ? barH : 4}
+							rx="6"
+							fill={barFill(pt.kcal)}
+							opacity={idx === selectedIdx ? 1 : 0.55}
+						/>
+						<text
+							x={cx}
+							y="144"
+							text-anchor="middle"
+							class="axis-txt {idx === selectedIdx ? 'is-selected' : ''}"
+						>
 							{pt.shortLabel}
-						</span>
-						{#each pt.slots as slotState, slotIdx (slotIdx)}
-							<span class="habit-dot {slotState}" aria-hidden="true"></span>
-						{/each}
-						<span style="text-align:right;font-weight:700;color:var(--ink-2)">
-							{pt.kcal > 0 ? formatNum(pt.kcal) : '-'}
-						</span>
-					</button>
+						</text>
+					{/each}
+				{:else}
+					{#if geom.smoothAreaPath}
+						<path d={geom.smoothAreaPath} fill="url(#dietTrendFill)" />
+					{/if}
+					{#if geom.smoothLinePath}
+						<path
+							d={geom.smoothLinePath}
+							fill="none"
+							stroke="var(--accent)"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					{/if}
+					{#each points as pt, idx (pt.id)}
+						{@const cx = geom.xCenters[idx] ?? 50}
+						{@const cy = geom.yFor(pt.kcal)}
+						{#if pt.kcal > 0}
+							{#if idx === selectedIdx}
+								<circle cx={cx} cy={cy} r="9" fill="var(--heat-2-bg)" opacity="0.85" />
+							{/if}
+							<circle
+								cx={cx}
+								cy={cy}
+								r={idx === selectedIdx ? 5 : 3.25}
+								fill={idx === selectedIdx ? 'var(--accent)' : 'var(--card)'}
+								stroke="var(--accent)"
+								stroke-width="2"
+							/>
+						{/if}
+						<text
+							x={cx}
+							y="144"
+							text-anchor="middle"
+							class="axis-txt {idx === selectedIdx ? 'is-selected' : ''}"
+						>
+							{pt.shortLabel}
+						</text>
+					{/each}
+				{/if}
+			</svg>
+			<div class="chart-hit-layer" aria-label="차트 시점 선택">
+				{#each points as pt, idx (pt.id)}
+					<button
+						type="button"
+						class="svg-hit-col"
+						aria-pressed={selectedIdx === idx}
+						aria-label="{pt.fullLabel} {formatNum(pt.kcal)} kcal"
+						onclick={() => {
+							selectedIdx = idx;
+						}}
+					></button>
 				{/each}
 			</div>
-		{/if}
+		</div>
 
 		{#if activePoint}
 			<div class="inspect-row tnum">
@@ -763,87 +663,6 @@ function calCellToneClass(cell: ReportCalendarCell): string {
 	.inspect-diff.over {
 		color: var(--ink-1);
 	}
-	.macro-bars-wrap {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: minmax(0, 1fr);
-		gap: 6px;
-		padding-top: 4px;
-	}
-	.macro-col-btn {
-		min-width: 0;
-		min-height: 44px;
-		border: 0;
-		border-radius: 10px;
-		padding: 6px 2px;
-		background: transparent;
-		color: inherit;
-		display: grid;
-		justify-items: center;
-		gap: 4px;
-		cursor: pointer;
-	}
-	.macro-col-btn[aria-pressed="true"] {
-		background: var(--accent-soft);
-	}
-	.macro-track {
-		width: 100%;
-		max-width: 24px;
-		height: 92px;
-		border-radius: 8px;
-		background: var(--tile);
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		overflow: hidden;
-	}
-	.macro-stack {
-		width: 100%;
-		display: flex;
-		flex-direction: column;
-		gap: 1.5px;
-		background: var(--card);
-		border-radius: 6px;
-		overflow: hidden;
-	}
-	.macro-empty-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: var(--ink-3);
-		opacity: 0.35;
-		margin: 0 auto 4px;
-	}
-	.macro-lbl {
-		font-size: 0.75rem;
-		font-weight: 700;
-		color: var(--ink-1);
-	}
-	.macro-sub {
-		font-size: 0.6875rem;
-		color: var(--ink-3);
-	}
-	.ratio-legend {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--ink-2);
-	}
-	.legend-item {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		white-space: nowrap;
-	}
-	.legend-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		flex-shrink: 0;
-	}
 	.macro-rings-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -922,58 +741,6 @@ function calCellToneClass(cell: ReportCalendarCell): string {
 		gap: 10px;
 		white-space: nowrap;
 		flex-shrink: 0;
-	}
-	.habit-table {
-		display: grid;
-		gap: 4px;
-	}
-	.habit-head,
-	.habit-row {
-		display: grid;
-		grid-template-columns: minmax(0, 1.3fr) repeat(4, 18px) minmax(44px, auto);
-		align-items: center;
-		gap: 6px;
-		padding: 6px 8px;
-		font-size: 0.75rem;
-	}
-	.habit-head {
-		color: var(--ink-3);
-		font-weight: 700;
-		padding-bottom: 2px;
-	}
-	.habit-head > span:nth-child(n + 2):nth-child(-n + 5) {
-		text-align: center;
-	}
-	.habit-row {
-		width: 100%;
-		min-height: 44px;
-		border: 0;
-		border-radius: 10px;
-		background: transparent;
-		color: var(--ink-1);
-		cursor: pointer;
-	}
-	.habit-row[aria-pressed="true"] {
-		background: var(--accent-soft);
-	}
-	.habit-dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		justify-self: center;
-	}
-	.habit-dot.logged {
-		background: var(--accent);
-	}
-	.habit-dot.warn {
-		background: var(--ink-2);
-	}
-	.habit-dot.err {
-		background: var(--error-ink);
-	}
-	.habit-dot.none {
-		background: var(--tile);
-		border: 1px solid var(--hairline);
 	}
 	.cal-legend {
 		display: inline-flex;

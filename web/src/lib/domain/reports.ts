@@ -1,4 +1,4 @@
-import type { MemberReportDataset, ReportPoint } from './types';
+import type { ReportPoint } from './types';
 
 export interface ReportSummary {
 	avgKcal: number;
@@ -10,13 +10,8 @@ export interface ReportSummary {
 	bandLow: number;
 	bandHigh: number;
 	kcalHitCount: number;
-	proteinHitCount: number;
 	loggedDaysCount: number;
-	loggedMealsCount: number;
 	avgScore: string;
-	carbPct: number;
-	protPct: number;
-	fatPct: number;
 }
 
 export interface ChartGeometry {
@@ -63,12 +58,7 @@ export function formatGoalDiffCompact(kcal: number, goal: number): string {
 	return diff > 0 ? `+${diff.toLocaleString('en-US')}` : diff.toLocaleString('en-US');
 }
 
-export function summarizeReport(
-	dataset: MemberReportDataset,
-	points: ReportPoint[],
-	goalKcal: number,
-	goalProtein: number
-): ReportSummary {
+export function summarizeReport(points: ReportPoint[], goalKcal: number): ReportSummary {
 	const bandLow = Math.round(goalKcal * 0.85);
 	const bandHigh = Math.round(goalKcal * 1.08);
 	const logged = points.filter((p) => p.kcal > 0);
@@ -82,14 +72,6 @@ export function summarizeReport(
 	const avgScoreNum = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
 	const kcals = logged.map((p) => p.kcal);
-	const macroCal = Math.max(1, totalCarb * 4 + totalProt * 4 + totalFat * 9);
-	const carbPct = Math.round(((totalCarb * 4) / macroCal) * 100);
-	const protPct = Math.round(((totalProt * 4) / macroCal) * 100);
-	const fatPct = Math.max(0, 100 - carbPct - protPct);
-	const loggedMealsCount = points.reduce(
-		(sum, p) => sum + p.slots.filter((slotState) => slotState !== 'none').length,
-		0
-	);
 
 	return {
 		avgKcal: Math.round(totalKcal / n),
@@ -101,13 +83,8 @@ export function summarizeReport(
 		bandLow,
 		bandHigh,
 		kcalHitCount: logged.filter((p) => p.kcal >= bandLow && p.kcal <= bandHigh).length,
-		proteinHitCount: logged.filter((p) => p.protein >= goalProtein * 0.9).length,
 		loggedDaysCount: logged.length,
-		loggedMealsCount,
-		avgScore: scores.length > 0 ? avgScoreNum.toFixed(1) : '-',
-		carbPct: dataset.photoAnalyzedCount + dataset.textOnlyCount > 0 ? carbPct : 0,
-		protPct: dataset.photoAnalyzedCount + dataset.textOnlyCount > 0 ? protPct : 0,
-		fatPct: dataset.photoAnalyzedCount + dataset.textOnlyCount > 0 ? fatPct : 0
+		avgScore: scores.length > 0 ? avgScoreNum.toFixed(1) : '-'
 	};
 }
 

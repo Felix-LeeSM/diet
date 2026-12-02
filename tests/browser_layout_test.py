@@ -217,9 +217,7 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
 
     for report_label in (
         "D1 · 목표 대역 막대",
-        "D2 · 탄단지 균형",
         "D3 · 영역 추세선",
-        "D4 · 4식사 습관 매트릭스",
     ):
         sw_open = page.get_by_role("button", name="시안 전환 패널 펼치기")
         if sw_open.count() > 0:
@@ -237,7 +235,7 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
     assert page.locator(".cal-meal-dot").count() == 0, "Calendar cells should use clean heatmap without tiny meal dots"
     page.get_by_role("button", name="월간").click()
     page.wait_for_timeout(150)
-    assert_no_horizontal_overflow(page, "Report D4 month 320px 150%")
+    assert_no_horizontal_overflow(page, "Report D3 month 320px 150%")
 
     # Admin mode hides Report tab across nav controls, and multi-role AlertsView fits 320px/150%
     sw_open = page.get_by_role("button", name="시안 전환 패널 펼치기")
@@ -262,15 +260,13 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
     assert page.get_by_role("button", name="식사 관리").count() >= 1, "Tapping trainee alert should switch to trainee meal detail"
     page.close()
 
-    # Check single-line Report headers/metrics at standard 390px viewport across D1~D4
+    # Check single-line Report headers/metrics at standard 390px viewport across D1/D3
     rpage = browser.new_page(viewport={"width": 390, "height": 844})
     rpage.goto(base_url, wait_until="networkidle")
     rpage.wait_for_timeout(200)
     for report_label in (
         "D1 · 목표 대역 막대",
-        "D2 · 탄단지 균형",
         "D3 · 영역 추세선",
-        "D4 · 4식사 습관 매트릭스",
     ):
         sw_open = rpage.get_by_role("button", name="시안 전환 패널 펼치기")
         if sw_open.count() > 0:
