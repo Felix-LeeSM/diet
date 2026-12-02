@@ -22,5 +22,5 @@ There is no separate frontend server in production. In development,
   `pnpm build`. `pnpm lint:fix` applies Biome formatting and safe fixes.
 - Styling uses Tailwind CSS 4 through `@tailwindcss/vite`. The visual theme is
   not decided yet; add design tokens to `web/src/routes/layout.css` once it is.
-- UI rules (accessible names, 360px overflow, 150% text size) are in the
-  repository-root `AGENTS.md`, "Development Principles".
+- UI rules (accessible names, 360px overflow, 150% text size, overlay enter/exit
+  animations) are in the repository-root `AGENTS.md`, "Development Principles".
