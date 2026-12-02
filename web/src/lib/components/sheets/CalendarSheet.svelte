@@ -22,24 +22,6 @@ const cells = $derived(store.calGridCells());
 		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
 	</div>
 
-	<div style="display:flex;flex-wrap:wrap;gap:6px" role="group" aria-label="빠른 날짜 이동">
-		<button type="button" class="t-mini-btn soft" onclick={() => store.jumpToDate('2026-12-02')}>
-			오늘 (12/2)
-		</button>
-		<button type="button" class="t-mini-btn" onclick={() => store.jumpToDate('2026-11-25')}>
-			1주 전
-		</button>
-		<button type="button" class="t-mini-btn" onclick={() => store.jumpToDate('2026-11-18')}>
-			2주 전
-		</button>
-		<button type="button" class="t-mini-btn" onclick={() => store.jumpToDate('2026-11-02')}>
-			1개월 전
-		</button>
-		<button type="button" class="t-mini-btn" onclick={() => store.jumpToDate('2026-10-02')}>
-			2개월 전
-		</button>
-	</div>
-
 	<div class="cal-month-head">
 		<button type="button" class="week-nav-btn" aria-label="이전 달" onclick={() => store.shiftCalMonth(-1)}>
 			<ChevronLeft size={14} strokeWidth={2.4} aria-hidden="true" />
@@ -138,9 +120,10 @@ const cells = $derived(store.calGridCells());
 		gap: 4px;
 	}
 	.cal-day-btn {
-		min-height: 44px;
+		width: 100%;
+		min-height: 46px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: 12px;
 		background: transparent;
 		color: var(--ink-1);
 		display: flex;
@@ -149,9 +132,9 @@ const cells = $derived(store.calGridCells());
 		justify-content: center;
 		gap: 3px;
 		cursor: pointer;
-		font-size: 0.875rem;
+		font-size: 0.9375rem;
 		font-weight: 700;
-		padding: 4px 2px;
+		padding: 6px 2px;
 	}
 	.cal-day-btn:hover:not(:disabled) {
 		background: var(--tile);

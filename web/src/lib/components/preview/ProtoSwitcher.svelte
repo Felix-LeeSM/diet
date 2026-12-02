@@ -67,11 +67,14 @@ const AXES: AxisConfig[] = [
 	},
 	{
 		key: 'toast',
-		label: '알림 팝업 (3종)',
+		label: '알림 팝업 (6종)',
 		options: [
 			{ code: 'N1', label: '상단 배너' },
 			{ code: 'N2', label: '하단 스낵바' },
-			{ code: 'N3', label: '상단 컴팩트 알약' }
+			{ code: 'N3', label: '상단 컴팩트 알약' },
+			{ code: 'N4', label: '상단 포인트 라인' },
+			{ code: 'N5', label: '하단 플로팅 미니 알약' },
+			{ code: 'N6', label: '상단 라이트 캡슐' }
 		]
 	},
 	{
