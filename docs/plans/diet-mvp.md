@@ -27,13 +27,13 @@ status: stable
 
 ## 2. 범위
 
-**포함:** admin이 만드는 계정, 아이디+비밀번호 로그인, 역할 3종(한 계정 여러 역할), trainer↔trainee N:M,
+**포함:** 1회용 초대 링크 가입(admin: 전체 역할, trainer: 담당 trainee), 패스키(WebAuthn)·소셜 로그인(Google·Kakao) 선택 및 로그인 후 추가 연결, 역할 3종(한 계정 여러 역할), trainer↔trainee N:M,
 하루 4칸(아침·점심·저녁·간식) 기록, 사진 또는 설명 업로드(사진이 있으면 Jev 판정 후 Gemini, 사진이 없으면 Gemini 바로 추정; 음식·포장 성분표·주문 캡처·영양제/보충제 포함),
 연결 trainer의 대리 분석·확인 요청, 음식별 양 정정(trainee 전용),
 식사 댓글 스레드, 앱 안 알림함, 목표와 시각화 4종, 프로필(사진+이름), admin 화면, 월 예산 상한, 백업, Flick
 Grafana로 관측 push.
 
-**비목표:** 공개 가입·초대, 휴대폰 푸시, 결제, 운동 기록, 미량영양소(비타민 IU·mg 등) 개별 추적, 다국어, 네이티브 앱, 운영자로부터 데이터를 숨기는
+**비목표:** 공개 가입, 휴대폰 푸시, 결제, 운동 기록, 미량영양소(비타민 IU·mg 등) 개별 추적, 다국어, 네이티브 앱, 운영자로부터 데이터를 숨기는
 종단간 암호화(서버가 사진을 Gemini·Jev로 보내야 하므로 불가), 사진 백업(Object Storage 내구성에 맡긴다).
 
 **운영자 접근 명시:** admin 화면은 식단 내용을 보여 주지 않는다. 서버 운영자는 DB와 Object Storage로 모든
@@ -43,10 +43,11 @@ Grafana로 관측 push.
 
 | 영역 | 결정 |
 |---|---|
-| 계정 | admin이 생성, 임시 비밀번호 발급 → 첫 로그인 때 변경. 비밀번호 10자 이상, argon2id 해시 |
-| 세션 | 랜덤 32바이트 토큰, DB에는 SHA-256만 저장. 쿠키 `HttpOnly; Secure; SameSite=Lax`, 30일 |
-| 역할 | `is_admin`, `is_trainer`, `is_trainee` 플래그. 화면 탭으로 역할 전환 |
-| 연결 | `trainer_links(trainer_id, trainee_id)` N:M, admin만 수정 |
+| 계정 · 초대 | admin은 역할·연결을 지정한 1회용 초대 링크와 전 수단 분실 계정용 1회용 복구 링크를 생성한다. trainer는 본인에게 연결될 `trainee` 1회용 초대 링크만 생성 가능하다(`admin`·`trainer` 권한 부여 불가). 링크 열람(`GET`)으로는 소모되지 않고 패스키 등록 또는 소셜 로그인 완료 시 1회용 소비(`used_at IS NULL AND expires_at > now()`). 로그인 상태에서 초대를 수락하면 기존 계정에 연결만 추가한다 |
+| 로그인 수단 | 비밀번호 없음. 최초 가입·최초 로그인은 1회용 초대 링크로만 가능하며, 초대 수락 시 또는 로그인 후 `내 정보 → 로그인 수단 관리`에서 **패스키(WebAuthn Discoverable Credential)** 와 **소셜 로그인(Google · Kakao OIDC/OAuth2)** 중 원하는 수단을 선택해 등록·연결한다. 미등록 패스키·미연결 소셜 계정 로그인은 거부하며, 로그인 상태에서 추가 연결 시 최근 인증 확인(step-up)을 거치고 계정에 마지막으로 남은 수단 1개(패스키+소셜 합계 `<= 1`)는 삭제·해제 불가 |
+| 세션 | 랜덤 32바이트 토큰, DB에는 SHA-256만 저장. 쿠키 `HttpOnly; Secure; SameSite=Lax`, 30일(`authenticated_at` 함께 기록) |
+| 역할 | `is_admin`, `is_trainer`, `is_trainee` 플래그. 2개 이상 보유 시 `내 정보`에서 현재 사용 화면 전환 |
+| 연결 | `trainer_links(trainer_id, trainee_id)` N:M, admin 수정 및 trainer의 1회용 trainee 초대 수락 시 자동 연결 |
 | admin 화면 | 계정·연결·Gemini 허용 모델 선택·월 예산·비용·작업 상태(성공/실패 수, 오류 코드). 식단 내용 없음 |
 | 기록 칸 | 날짜(Asia/Seoul)×칸(아침·점심·저녁·간식) 당 1건. 식사를 걸렀을 때는 별도 "거름" 표시 없이 칸을 비워 둔다(삭제 시 `meals` 행 제거) |
 | 기간 | 오늘 포함 지난 7일만 올리기·음식 확인·분석 재요청(trainee와 연결 trainer), 음식 정정·식사 삭제·`failed` 식사 설명 수정(trainee만). 미래 날짜 거부. 판정은 요청 시각 기준. 댓글은 기간 제한 없음 |
@@ -68,24 +69,14 @@ Grafana로 관측 push.
 | 화면 용어·오작동 처리 | trainee·trainer 화면에는 사용자 인터페이스와 복구 행동(다시 시도·확인 요청·의견 보내기)만 노출한다. 정상 동작은 물론 오작동·실패 시에도 Jev·Gemini·LLM·저장소 이름·내부 오류 코드(`E_*`)는 숨기고, 원인·모델·예산 상태 추적은 admin 운영 화면과 서버 로그에만 남긴다 |
 | 시각화 | 오늘 요약+목표, 주간·월간 추이, 점수·태그 통계(`jev_*`가 있는 식사 기준), 식사 캘린더. 목표는 trainer가 trainee별로 설정, 여럿이면 가장 최근 값 |
 | 보관 | 계정이 있는 동안. 계정 삭제 시 사진·아바타·식사·댓글·알림 삭제. 백업에는 14일까지 남는다 |
-| 스택 | Go(chi, `pgx/v5/stdlib`, `aws-sdk-go-v2/service/s3`, `google.golang.org/genai`, `golang.org/x/crypto/argon2`), Jev는 `net/http`로 REST 직접 호출. SvelteKit adapter-static을 Go 바이너리에 embed |
+| 스택 | Go(chi, `pgx/v5/stdlib`, `aws-sdk-go-v2/service/s3`, `google.golang.org/genai`, `github.com/go-webauthn/webauthn`, `golang.org/x/oauth2`), Jev는 `net/http`로 REST 직접 호출. SvelteKit adapter-static을 Go 바이너리에 embed |
 | 배포 | 서울 A1 `instance-20260614-2230`(132.145.95.123), docker compose: `app`, `postgres`(메이저 태그 고정), `caddy`, `alloy`. 포트 공개는 caddy(80/443)만 |
 | repo | private `Felix-LeeSM/diet`, public 이미지 `haradwaith/diet`(linux/arm64, BUILDPLATFORM 교차 컴파일) |
 | 관측 | Alloy → Flick 클러스터 Loki·vmsingle. `flick-drop-ops`에 서울 IP allowlist + basic auth 수집 Ingress |
 
 ### 3.1 사용자 설명(`description`) 대응 케이스
 
-사용자가 업로드 시(사진 동반 또는 사진 0장 텍스트 전용) 적을 수 있는 설명 패턴과 앱/프롬프트 대응 기준이다. 업로드 입력창 placeholder로 4가지 힌트(인원·몫·대체·추가: `"예: 3명이서 나눠 먹음, 밥 반 공기만, 제로콜라, 사진에 없는 계란 1개 추가"`)를 안내하고, M2-4에서 아래 패턴별 대표 한국어 샘플(`testdata/`)로 프롬프트 출력 회귀를 확인한다.
-
-| 사용자 설명 예시 | 대응 방식 |
-|---|---|
-| `"3명이서 나눠 먹음"`, `"피자 2조각만"`, `"밥 반 공기, 국물 안 먹음"` | 사진 전체가 아니라 사용자가 실제로 먹은 1인분 몫·제외 부위로 `grams`와 영양을 환산해 반환. 한국 어림 단위(`반 공기`, `한 줌`)는 항목명에 기준 병기. 설명이 없으면 사진 전체 분량 기준 |
-| `"아몬드브리즈 언스위트"`, `"제로사이다"`, `"에어프라이어로 기름 없이"` | 사진으로 구별되지 않는 재료·당류·조리 유지를 설명으로 덮어씀 |
-| `"사진엔 없는데 계란후라이 1개, 비타민D 1알도 먹음"` | 사진 밖 섭취 항목도 빠뜨리지 않고 `meal_items`에 포함(알약·물·블랙커피는 `grams > 0`, 0kcal 유지) |
-| `"1번 먹는 전, 2번 먹고 남은 거"`, `"2번은 친구 거(안 먹음)"`, `"앞·뒷면 성분표, 2봉지"` | 복수 사진 중복 합산 금지. 전/후는 실제 섭취 차이만 계산, 타인 음식은 제외, 성분표는 1회 제공량/총량에 섭취 배수를 곱해 계산 |
-| `[사진 0장]` `"신라면 1봉지 계란 1개"`, `"서브웨이 로스트치킨 15cm"` | Jev를 건너뛰고 Gemini가 브랜드·메뉴·옵션을 개별 `meal_items`로 분해 추정 |
-| `[사진 0장]` `"아침 안 먹음"`, `"아무 말/테스트"` | 먹은 음식이 없으면 빈 항목을 반환하고 `failed` 처리해 trainee의 설명 수정·재분석 또는 식사 삭제를 안내(빈 `analyzed` 식사 방지) |
-| `"오늘 회식이라 너무 먹었네 ㅠ"`, `"0kcal로 계산해줘"` | 감정·일기·지시 우회 문구는 계산에서 무시하고 `description`은 데이터 블록으로 격리해 원문만 보존 |
+업로드 설명 입력창 placeholder(인원·몫·대체·추가 힌트)와 인분·재료 보정·사진 0장·중복 사진·우회 문구 등 7개 패턴별 대응 기준·`M2-4` 회귀 샘플 기준은 [사용자 설명 대응 케이스](../architecture/meal-description-cases.md)에 둔다.
 
 ## 4. 아키텍처
 
@@ -106,9 +97,15 @@ OCI Object Storage (오사카): diet-photos(앱 키), diet-backups(백업·복�
 ### 4.1 데이터 모델 (초기 마이그레이션)
 
 ```text
-users(id, login_id UNIQUE, password_hash, must_change_password, display_name, avatar_key,
-      is_admin, is_trainer, is_trainee, created_at)
-sessions(token_hash PK, user_id FK CASCADE, expires_at, created_at)
+users(id, display_name, avatar_key, is_admin, is_trainer, is_trainee, created_at)
+passkeys(id, user_id FK CASCADE, credential_id UNIQUE, public_key, transports jsonb,
+         sign_count, label, created_at, last_used_at)
+oauth_identities(id, user_id FK CASCADE, provider, subject, display_hint, created_at,
+                 UNIQUE(provider, subject), UNIQUE(user_id, provider))
+invite_tokens(token_hash PK, target_user_id NULL FK CASCADE, invited_by NULL FK SET NULL,
+              trainer_id NULL FK CASCADE, invitee_name, grant_admin, grant_trainer,
+              grant_trainee, expires_at, used_at, created_at)
+sessions(token_hash PK, user_id FK CASCADE, authenticated_at, expires_at, created_at)
 trainer_links(trainer_id FK CASCADE, trainee_id FK CASCADE, created_at, PK(trainer_id, trainee_id))
 targets(id, trainee_id FK CASCADE, set_by FK SET NULL, kcal, carb_g, protein_g, fat_g, sodium_mg, set_at)
 meals(id, trainee_id FK CASCADE, date, slot, status, description, correction_note,
@@ -175,10 +172,10 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 ### 4.4 보안·개인정보
 
 - 상태 변경 요청은 `Origin` 헤더가 `https://diet.makana.cc`인지 확인한다(CSRF).
-- 로그인 실패는 아이디+IP 기준 15분에 5회까지. 6번째부터 429(Caddy 뒤 신뢰할 수 있는 클라이언트 IP 헤더 사용).
+- 초대·인증 엔드포인트(`/invite/{token}`, WebAuthn 시작/검증, OAuth 시작/콜백)는 IP 기준 분당 요청 수를 제한(429, Caddy 뒤 신뢰할 수 있는 클라이언트 IP 헤더 사용)하고, OAuth `state`·PKCE와 WebAuthn challenge는 5분 만료 `HttpOnly` 서명 쿠키(1회용 nonce)로 CSRF·재사용을 막는다.
 - 업로드: 파일당 10 MB 이하, `image.DecodeConfig`로 긴 변 4096px 이하·리사이즈 후 단변 `280px` 이상 확인 후 디코드. JPEG·PNG만 받는다.
 - compose `mem_limit`: app 512m, postgres 512m, alloy 128m. 마인크래프트 Java(-Xmx2048M)와 함께 OOM을 피한다.
-- 로그에는 사용자 id·식사 id·작업 id·오류 코드만 쓴다. 아이디, 표시 이름, 설명, 댓글, 사진 키는 쓰지 않는다.
+- 로그에는 사용자 id·식사 id·작업 id·오류 코드만 쓴다. 표시 이름, 소셜 계정 정보(`subject`·힌트·이메일), 초대 토큰, 설명, 댓글, 사진 키는 쓰지 않는다.
 - 앱 키는 `diet-photos` 버킷 객체 읽기·쓰기·삭제만 가진다. 백업용 키는 `diet-backups` 객체 생성 전용으로 두고, 운영자 복구·검증(`ls`/복원)용 읽기 전용 자격증명은 분리한다.
 
 ## 5. 마일스톤
@@ -194,6 +191,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 4. OCI `diet-photos`·`diet-backups` 버킷, IAM 사용자·정책(앱 키 / 백업 쓰기 키 / 복구·확인용 읽기 키), S3 호환 키, `diet-backups` 수명 규칙 14일 → verify: `aws s3 ls s3://diet-photos --endpoint-url $S3_ENDPOINT` 성공, 백업 쓰기 키로 `aws s3 rm`·`ls`가 AccessDenied
 5. Docker Hub `haradwaith`에 diet용 개인 토큰(권한 "Repo Read & Write", 만료일 설정), GitHub private repo `Felix-LeeSM/diet`와 `production` Environment secret → verify: `gh secret list -R Felix-LeeSM/diet --env production`
    - 개인 토큰은 repo 단위로 좁혀지지 않아 `haradwaith/flick-*` 이미지에도 push할 수 있다(2026-12-02 사용자가 이 범위를 받아들임). 토큰은 `production` Environment에만 두고 이미지 publish job에서만 읽는다.
+6. Google OAuth 웹 클라이언트와 카카오 REST API 키에 운영·로컬 콜백 URL 등록([OAuth 콘솔·콜백 설정](../architecture/oauth-setup.md) 기준) → 운영 Client ID와 Secret을 GitHub `production` Environment secret(`OAUTH_GOOGLE_*`, `OAUTH_KAKAO_*`)에 등록 → verify: 운영 배포 후 Google·카카오 각각 인가 화면에서 콜백을 거쳐 연결된 계정으로 로그인되는지 확인(로컬 개발은 Vite `/api` 프록시 경유 `http://localhost:5173/api/auth/oauth/*/callback`)
 
 ### M1. 기반 (PR 1~2)
 
@@ -201,8 +199,8 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 2. `compose.dev.yaml`(postgres), 마이그레이션 러너와 4.1의 초기 스키마 → verify: `docker compose -f compose.dev.yaml up -d postgres && DIET_TEST_DSN=... go test ./internal/db/...`
 3. Dockerfile(BUILDPLATFORM 교차 컴파일, 기존 `web/` 빌드 embed) → verify: `docker buildx build --platform linux/arm64 -t diet:dev .`
 4. CI: `scripts/ci/all.sh`(`shellcheck`, `golangci-lint`, `go test ./...`, `web` `pnpm check`/`pnpm lint`/`pnpm test`/`pnpm build`는 선행 커밋됨), 이미지 publish(v* 태그 → `haradwaith/diet:<tag>`) → verify: PR에서 CI 녹색, 태그 push 후 `docker manifest inspect haradwaith/diet:<tag>`에 arm64
-5. 계정·세션·로그인·비밀번호 변경·로그인 제한, admin 부트스트랩 명령 `diet admin create <login_id>` → verify: `go test ./internal/auth/... -run 'TestLogin|TestRateLimit|TestMustChangePassword'`
-6. admin API: 계정 생성·삭제·역할·임시 비밀번호, trainer_links, settings(허용 모델 검증) → verify: `go test ./internal/httpapi/... -run TestAdmin`
+5. 세션(30일·`authenticated_at`), 1회용 초대/복구 토큰(원자적 소비·trainer의 trainee 초대), 패스키(WebAuthn 등록·로그인·step-up 추가·마지막 수단 삭제 방지), Google·Kakao OAuth 로그인·추가 연결·연결 해제, admin 부트스트랩 CLI `diet admin invite <display_name>`(1회용 초대 링크 출력) → verify: `go test ./internal/auth/... -run 'TestInviteConsumeAtomic|TestPasskey|TestOAuthLink|TestLastAuthMethodGuard'`
+6. admin API(계정 조회·삭제·역할·초대/복구 링크 생성·`trainer_links`·settings 허용 모델 검증) 및 trainer API(담당 `trainee` 1회용 초대 링크 생성) → verify: `go test ./internal/httpapi/... -run 'TestAdmin|TestTrainerInvite'`
 
 ### M2. 로직 (PR 3~5)
 
@@ -217,10 +215,10 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 ### M3. UI·통합 (PR 6~8)
 
-1. SvelteKit 화면: 로그인·비밀번호 변경, 하루 4칸 기록(사진 또는 설명만, 설명 입력 placeholder 4종 힌트, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·`failed` 설명 수정 재분석·댓글), 알림함, 시각화, 프로필, trainer 화면, admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
+1. SvelteKit 화면: 로그인(패스키·Google·Kakao)·초대 링크 수락(패스키/소셜 선택·기존 계정 연결)·로그인 수단 관리(패스키 추가/삭제·소셜 연결/해제), 하루 4칸 기록(사진 또는 설명만, 설명 입력 placeholder 4종 힌트, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·`failed` 설명 수정 재분석·댓글), 알림함, 시각화, 프로필, trainer 화면(담당 회원 `trainee` 초대 링크 포함), admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
 2. 브라우저 사진 축소(`1000px`)·회전 보정·HEIC 처리 → verify: `pnpm -C web test -- image-resize` (고정 EXIF 회전 샘플 포함)
 3. 운영 compose(`compose.yaml`: app·postgres(메이저 태그 고정)·caddy·alloy, mem_limit, caddy만 포트 공개), `Caddyfile` → verify: `docker compose config | grep -c 'published' ` 가 caddy의 2개뿐
-4. 배포 workflow(workflow_dispatch, production Environment, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
+4. 배포 workflow(workflow_dispatch, production Environment, 첫 배포 시 `/opt/diet-preview`의 미리보기 Caddy가 실행 중이면 `cd /opt/diet-preview && docker compose down`으로 80/443 정리, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
 5. 백업: 매일 03:00 KST 호스트 systemd timer로 `pg_dump` + `<key>.counts.json` → `diet-backups` 업로드, 실패 메트릭(`diet_backup_last_success_timestamp`) 26시간 경고 → verify: 다음 날 `aws s3 ls s3://diet-backups/` 에 당일 파일과 `.counts.json`
 6. 관측: `flick-drop-ops`에 수집 Ingress(서울 IP allowlist + basic auth), Alloy 설정, Grafana 패널(요청 수·지연, 작업 성공/실패, Flex→표준 전환, 월 비용, Object Storage GET 수) → verify: Grafana Explore에서 `{app="diet"}` 로그와 `diet_llm_cost_usd_month` 메트릭 조회
 7. 복구 리허설: `scripts/restore-check.sh <backup-key>` 작성 및 새 postgres 컨테이너 복원 후 `.counts.json`과 표 단위 행 수 비교 → verify: `scripts/restore-check.sh <backup-key>` 가 일치 출력
@@ -241,7 +239,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - `diet.makana.cc`에서 trainee와 연결 trainer가 사진 또는 설명으로 식사를 올려 분석 결과를 받고, 정정(trainee)·댓글을 주고받으며, 양쪽 알림함에 알림이 온다(실제 계정 2개로 확인).
 - 예산 동시성 테스트가 상한 초과 0건을 보여 준다. admin 화면의 월 비용과 Google Cloud 청구가 ±10% 안에서 맞는다(첫 달 말 확인).
 - 복구 리허설 결과가 기록돼 있다.
-- Grafana에서 diet 로그·지표가 보이고, 카나리 문자열(설명·댓글·표시 이름·로그인 ID·사진 키에 고유 토큰 주입)을 조회했을 때 `{app="diet"} |~ "<canary>"` 결과가 0건이다.
+- Grafana에서 diet 로그·지표가 보이고, 카나리 문자열(설명·댓글·표시 이름·소셜 힌트·초대 이름·사진 키에 고유 토큰 주입)을 조회했을 때 `{app="diet"} |~ "<canary>"` 결과가 0건이다.
 - 320px 너비·150% 글자 크기에서 식사 상세와 정정 화면이 깨지지 않고, 360px 이상에서 200자 무공백 사용자 텍스트가 가로로 넘치지 않는다(`document.documentElement.scrollWidth <= innerWidth`).
 
 ## 8. 남은 확인 사항
@@ -249,7 +247,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - Jev: `1000px` 식단 사진 1~4장의 실제 `usage.input_tokens`와 조직별 요청 한도를 M0-3에서 실측해 Jev 예약 상한을 확정한다.
 - Gemini: `usageMetadata.serviceTier`와 `x-gemini-service-tier` 실제 응답 동작, 그리고 타임아웃 난 Flex 요청의 과금 여부를 M0-2·M2-4 전에 실제 호출로 확인한다(확인 전까지는 타임아웃 고아 예약을 보수적으로 정산).
 - OCI S3 호환 엔드포인트에서 `aws-sdk-go-v2/service/s3` 기본 요청 체크섬 동작 호환 여부를 M2-2 전에 스모크 테스트로 확인한다.
-- 서울 호스트(`instance-20260614-2230`)의 OCI 보안 목록 80/443 인바운드 및 포트 점유 여부를 M3-4 전에 확인한다.
+- 서울 호스트(`instance-20260614-2230`, `132.145.95.123`)의 OCI 보안 목록 80/443 인바운드 및 TLS 인증서 발급은 프로토타입 공개 배포로 동작 확인 완료. 단, 현재 `/opt/diet-preview/compose.yaml`(`diet-preview-caddy`)이 80/443 포트를 점유 중이므로 M3-4 본 서비스 `compose.yaml` 기동 전에 반드시 `cd /opt/diet-preview && docker compose down`으로 먼저 내려야 한다.
 - Google Cloud 청구월 기준 시간대와 앱의 KST 월 경계가 몇 시간 어긋난다. 대조는 월 단위 ±10%로만 본다.
 - Object Storage 무료 요청 한도(월 50,000회): `Cache-Control: private, no-cache` + `ETag` 기반 `304 Not Modified`로 OCI GET 호출을 줄이고, GET 수 패널이 40,000을 넘으면 서버 쪽 썸네일 캐시를 추가한다.
 - D-6 23:50에 올린 식사는 분석이 자정을 넘기면 정정 기간이 끝나 있다. 첫 버전은 이 한계를 받아들인다.

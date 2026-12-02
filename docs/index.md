@@ -5,6 +5,8 @@
 # Architecture
 
 * [Agent Workflow](architecture/agent-workflow.md) - GitHub issue/PR workflow, label rules, the subagent review gate, OKF v0.2 document format, and document size limits for diet.
+* [Meal Description Handling Cases](architecture/meal-description-cases.md) - Standard handling rules and regression sample patterns for user meal descriptions with or without photos.
+* [OAuth Console and Callback Setup](architecture/oauth-setup.md) - Google and Kakao OAuth client resources, exact production and local callback URLs, and environment wiring for diet.
 
 # Plan
 

@@ -72,9 +72,9 @@ editing.
 
 ## Hard Rules
 
-- Never log user names, login IDs, meal descriptions, comments, photo object
-  keys, or decoded images. Log IDs and error codes only
-  (`docs/plans/diet-mvp.md`, section 4.4).
+- Never log user names, invite tokens, social account identifiers, meal
+  descriptions, comments, photo object keys, or decoded images. Log IDs and
+  error codes only (`docs/plans/diet-mvp.md`, section 4.4).
 - Never send user content to an unpaid Gemini tier. Every Gemini call goes
   through the budget reservation path; no code path may call Gemini or Jev
   without it.
@@ -85,6 +85,10 @@ editing.
   endpoint, never through a public or presigned bucket URL.
 - Do not publish container ports other than Caddy's 80/443; Docker-published
   ports bypass the host's iptables `INPUT` rules.
+- Before starting the production `compose.yaml` Caddy service on
+  `instance-20260614-2230` (SSH `haradwaith-minecraft`, `132.145.95.123`), stop
+  the prototype preview Caddy (`diet-preview-caddy`) occupying ports 80/443 by
+  running `cd /opt/diet-preview && docker compose down`.
 
 ## Development Principles
 
@@ -110,3 +114,7 @@ editing.
   that renders user text gets a browser check with a 200-character unbroken
   value asserting `document.documentElement.scrollWidth <= innerWidth`.
 - Layouts hold at 150% text size at 320px wide or wider.
+- Animate overlays and transient surfaces (modals, bottom sheets, toasts,
+  popovers, dropdown menus) on both mount and unmount by default unless a task
+  explicitly opts out; use explicit properties (`opacity`, `transform`) instead of
+  `transition-all` and honor `@media (prefers-reduced-motion: reduce)`.
