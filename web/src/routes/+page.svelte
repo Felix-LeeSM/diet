@@ -41,7 +41,9 @@ onMount(() => {
 	const params = new URLSearchParams(window.location.search);
 	store.applyQueryParamRole(params.get('role'));
 	const timer = setTimeout(() => {
-		store.triggerToast(0);
+		if (store.authView === 'app' && store.role !== 'admin') {
+			store.triggerToast(0);
+		}
 	}, 500);
 	const onKey = (event: KeyboardEvent): void => {
 		if (event.key !== 'Escape') {
@@ -142,9 +144,9 @@ function handleInterceptClick(event: MouseEvent): void {
 				<InviteView {store} />
 			{:else if store.subView === 'alerts'}
 				<AlertsView {store} />
-			{:else if store.subView === 'detail'}
+			{:else if store.subView === 'detail' && store.role !== 'admin'}
 				<MealDetailView {store} />
-			{:else if store.navTab === 'report'}
+			{:else if store.navTab === 'report' && store.role !== 'admin'}
 				<ReportView {store} />
 			{:else if store.navTab === 'my'}
 				<MyInfoView {store} />

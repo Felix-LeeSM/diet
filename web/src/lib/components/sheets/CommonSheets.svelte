@@ -237,6 +237,13 @@ let { store }: Props = $props();
 					<span style="color:var(--accent);font-weight:700;font-size:0.8125rem;flex-shrink:0">
 						사용 중
 					</span>
+				{:else if store.unreadCount(r) > 0}
+					<span
+						class="tnum"
+						style="color:var(--accent);font-weight:700;font-size:0.8125rem;flex-shrink:0"
+					>
+						새 알림 {store.unreadCount(r)}
+					</span>
 				{/if}
 			</button>
 		{/each}

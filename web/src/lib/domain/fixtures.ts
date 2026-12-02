@@ -367,6 +367,7 @@ export function createInitialBreakfastItems(): MealItem[] {
 export const INITIAL_ALERTS_TRAINEE: AlertItem[] = [
 	{
 		id: 1,
+		role: 'trainee',
 		title: '김트레이너님의 댓글',
 		body: '아침 식단에 코멘트를 남겼습니다.',
 		time: '09:10',
@@ -375,6 +376,7 @@ export const INITIAL_ALERTS_TRAINEE: AlertItem[] = [
 	},
 	{
 		id: 2,
+		role: 'trainee',
 		title: '점심 사진 확인 필요',
 		body: '음식 사진이 맞는지 확인해 주세요.',
 		time: '12:41',
@@ -383,6 +385,7 @@ export const INITIAL_ALERTS_TRAINEE: AlertItem[] = [
 	},
 	{
 		id: 3,
+		role: 'trainee',
 		title: '어제 저녁 분석 완료',
 		body: '680 kcal · 점수 3/4로 기록됐습니다.',
 		time: '어제',
@@ -394,6 +397,8 @@ export const INITIAL_ALERTS_TRAINEE: AlertItem[] = [
 export const INITIAL_ALERTS_TRAINER: AlertItem[] = [
 	{
 		id: 11,
+		role: 'trainer',
+		memberId: 'pjh',
 		title: '박지훈 회원 아침 답글',
 		body: '"네! 브로콜리랑 샐러드로 맞출게요."',
 		time: '09:24',
@@ -402,9 +407,23 @@ export const INITIAL_ALERTS_TRAINER: AlertItem[] = [
 	},
 	{
 		id: 12,
+		role: 'trainer',
+		memberId: 'lsj',
 		title: '이수진 회원 저녁 업로드',
 		body: '닭가슴살 샐러드 분석 완료 · 코멘트 대기',
 		time: '19:20',
+		read: false,
+		target: 'today'
+	}
+];
+
+export const INITIAL_ALERTS_ADMIN: AlertItem[] = [
+	{
+		id: 21,
+		role: 'admin',
+		title: '운영 현황 · 모델 작업 복구 완료',
+		body: '일시 지연된 분석 1건이 폴백 후 정상 처리됐습니다.',
+		time: '14:15',
 		read: false,
 		target: 'today'
 	}

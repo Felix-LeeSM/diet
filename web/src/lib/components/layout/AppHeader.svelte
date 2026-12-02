@@ -121,7 +121,7 @@ const topBorderStyle = $derived(
 			</div>
 		</header>
 
-		{#if store.sel.nav === 'B2' && store.navTab !== 'my'}
+		{#if store.sel.nav === 'B2' && store.navTab !== 'my' && store.role !== 'admin'}
 			<div class="top-seg-strip" data-fb="B2 · 상단 2탭 전환 (오늘 | 리포트)">
 				<div class="seg-control" role="tablist" aria-label="화면 전환">
 					<button
@@ -133,7 +133,7 @@ const topBorderStyle = $derived(
 						onclick={() => store.goTab('today')}
 					>
 						<span>
-							{store.role === 'trainer' ? '회원' : store.role === 'admin' ? '운영' : '오늘'}
+							{store.role === 'trainer' ? '회원' : '오늘'}
 						</span>
 					</button>
 					<button
@@ -170,17 +170,19 @@ const topBorderStyle = $derived(
 						<span class="card-sub">현재</span>
 					{/if}
 				</button>
-				<button
-					type="button"
-					class="nav-drop-btn"
-					aria-current={store.navTab === 'report' ? 'page' : undefined}
-					onclick={() => store.goTab('report')}
-				>
-					<span>리포트</span>
-					{#if store.navTab === 'report'}
-						<span class="card-sub">현재</span>
-					{/if}
-				</button>
+				{#if store.role !== 'admin'}
+					<button
+						type="button"
+						class="nav-drop-btn"
+						aria-current={store.navTab === 'report' ? 'page' : undefined}
+						onclick={() => store.goTab('report')}
+					>
+						<span>리포트</span>
+						{#if store.navTab === 'report'}
+							<span class="card-sub">현재</span>
+						{/if}
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="nav-drop-btn"
