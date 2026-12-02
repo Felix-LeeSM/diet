@@ -120,22 +120,33 @@ const firstTabLabel = $derived(
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		background: var(--snack-bg);
-		color: var(--snack-ink);
+		background: var(--card);
+		color: var(--ink-1);
+		border: 1px solid var(--hairline);
 		padding: 4px;
 		border-radius: 999px;
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+		box-shadow: var(--toast-card-shadow);
 	}
 	.dock-btn {
-		min-height: 36px;
-		padding: 0 14px;
+		position: relative;
+		min-height: 40px;
+		padding: 0 16px;
 		border: 0;
 		border-radius: 999px;
 		background: transparent;
-		color: var(--snack-sub);
+		color: var(--ink-2);
 		font-size: 0.8125rem;
 		font-weight: 700;
 		cursor: pointer;
+	}
+	.dock-btn::after {
+		content: "";
+		position: absolute;
+		inset: -4px 0;
+	}
+	.dock-btn:hover {
+		background: var(--tile);
+		color: var(--ink-1);
 	}
 	.dock-btn[aria-current="page"] {
 		background: var(--accent);

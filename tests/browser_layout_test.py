@@ -170,6 +170,14 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
     page.get_by_role("button", name="달력에서 날짜 선택").click()
     page.wait_for_timeout(250)
     assert_no_horizontal_overflow(page, "CalendarSheet 320px 150%")
+    assert page.locator("button:has-text('1주 전')").count() == 0, "CalendarSheet quick-jump chips should be removed"
+    day_btn_w = page.evaluate(
+        """() => {
+            const btn = document.querySelector('.cal-day-btn');
+            return btn ? btn.getBoundingClientRect().width : 0;
+        }"""
+    )
+    assert day_btn_w >= 34, f"CalendarSheet .cal-day-btn width too narrow: {day_btn_w}"
     nav_hit = page.evaluate(
         """() => {
             const btn = document.querySelector('.week-nav-btn');
@@ -188,6 +196,24 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
     assert nav_hit and nav_hit["afterContent"] != "none" and nav_hit["effectiveH"] >= 43.5, (
         f"CalendarSheet .week-nav-btn touch height < 44px: {nav_hit}"
     )
+    page.locator(".sheet-panel").get_by_role("button", name="닫기").click()
+    page.wait_for_timeout(200)
+
+    # Verify B4 floating dock renders in light card colors on default tone T1 and N4~N6 toasts fit cleanly
+    sw_open = page.get_by_role("button", name="시안 전환 패널 펼치기")
+    if sw_open.count() > 0:
+        sw_open.first.click()
+        page.wait_for_timeout(150)
+    page.locator("button:has-text('B4 · 하단 플로팅 알약 독')").first.click()
+    page.wait_for_timeout(150)
+    dock_bg = page.evaluate(
+        "() => { const d = document.querySelector('.floating-dock'); return d ? getComputedStyle(d).backgroundColor : ''; }"
+    )
+    assert dock_bg == "rgb(255, 255, 255)", f"Expected light card bg on B4 dock (T1), got {dock_bg}"
+    for toast_label in ("상단 포인트 라인", "하단 플로팅 미니 알약", "상단 라이트 캡슐"):
+        page.locator(f"button:has-text('{toast_label}')").first.click()
+        page.wait_for_timeout(150)
+        assert_no_horizontal_overflow(page, f"Toast {toast_label} at 320px 150%")
     page.close()
 
 
