@@ -9,6 +9,7 @@ import type {
 	MealItem,
 	MealSlot,
 	MealStatus,
+	MemberReportDataset,
 	MemberSummary,
 	ToastSample
 } from './types';
@@ -440,28 +441,656 @@ export const TOAST_SAMPLES: ToastSample[] = [
 	}
 ];
 
-export const TAG_STATS = [
-	{ label: '한식 · 균형식', count: 11 },
-	{ label: '외식 · 카페식', count: 5 },
-	{ label: '고단백', count: 9 }
-] as const;
+export const REPORT_SERIES: Record<string, MemberReportDataset> = {
+	pjh: {
+		photoAnalyzedCount: 16,
+		textOnlyCount: 4,
+		tagStats: [
+			{ label: '채소', count: 11, avgScore: 3.6, kind: 'ok' },
+			{ label: '한식', count: 9, avgScore: 3.4, kind: 'ok' },
+			{ label: '간편식', count: 5, avgScore: 2.5, kind: 'neutral' },
+			{ label: '가공식품', count: 2, avgScore: 1.7, kind: 'warn' }
+		],
+		week: [
+			{
+				id: 'w-1126',
+				shortLabel: '목',
+				fullLabel: '11월 26일 (목)',
+				iso: '2026-11-26',
+				kcal: 1920,
+				carb: 215,
+				protein: 132,
+				fat: 58,
+				score: 3.3,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'w-1127',
+				shortLabel: '금',
+				fullLabel: '11월 27일 (금)',
+				iso: '2026-11-27',
+				kcal: 2240,
+				carb: 248,
+				protein: 116,
+				fat: 82,
+				score: 2.4,
+				slots: ['logged', 'logged', 'logged', 'warn']
+			},
+			{
+				id: 'w-1128',
+				shortLabel: '토',
+				fullLabel: '11월 28일 (토)',
+				iso: '2026-11-28',
+				kcal: 1780,
+				carb: 192,
+				protein: 124,
+				fat: 54,
+				score: 3.1,
+				slots: ['logged', 'logged', 'none', 'logged']
+			},
+			{
+				id: 'w-1129',
+				shortLabel: '일',
+				fullLabel: '11월 29일 (일)',
+				iso: '2026-11-29',
+				kcal: 1860,
+				carb: 204,
+				protein: 134,
+				fat: 55,
+				score: 3.4,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'w-1130',
+				shortLabel: '월',
+				fullLabel: '11월 30일 (월)',
+				iso: '2026-11-30',
+				kcal: 1990,
+				carb: 210,
+				protein: 138,
+				fat: 60,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'w-1201',
+				shortLabel: '화',
+				fullLabel: '12월 1일 (화)',
+				iso: '2026-12-01',
+				kcal: 2050,
+				carb: 222,
+				protein: 136,
+				fat: 62,
+				score: 3.2,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'w-1202',
+				shortLabel: '수',
+				fullLabel: '12월 2일 (오늘)',
+				iso: '2026-12-02',
+				kcal: 1300,
+				carb: 138,
+				protein: 96,
+				fat: 42,
+				score: 3.4,
+				slots: ['logged', 'warn', 'err', 'none']
+			}
+		],
+		month: [
+			{
+				id: 'm-w1',
+				shortLabel: '11/2주',
+				fullLabel: '11월 2주차 일평균',
+				kcal: 2090,
+				carb: 238,
+				protein: 118,
+				fat: 72,
+				score: 2.8,
+				slots: ['logged', 'logged', 'logged', 'warn']
+			},
+			{
+				id: 'm-w2',
+				shortLabel: '11/3주',
+				fullLabel: '11월 3주차 일평균',
+				kcal: 1960,
+				carb: 214,
+				protein: 128,
+				fat: 62,
+				score: 3.1,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'm-w3',
+				shortLabel: '11/4주',
+				fullLabel: '11월 4주차 일평균',
+				kcal: 1890,
+				carb: 202,
+				protein: 134,
+				fat: 57,
+				score: 3.4,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'm-w4',
+				shortLabel: '12/1주',
+				fullLabel: '이번 주 (11/30~12/2)',
+				kcal: 1780,
+				carb: 190,
+				protein: 123,
+				fat: 55,
+				score: 3.3,
+				slots: ['logged', 'logged', 'warn', 'none']
+			}
+		]
+	},
+	lsj: {
+		photoAnalyzedCount: 22,
+		textOnlyCount: 2,
+		tagStats: [
+			{ label: '채소', count: 14, avgScore: 3.7, kind: 'ok' },
+			{ label: '한식', count: 8, avgScore: 3.4, kind: 'ok' },
+			{ label: '양식', count: 4, avgScore: 2.8, kind: 'neutral' }
+		],
+		week: [
+			{
+				id: 'lsj-1',
+				shortLabel: '목',
+				fullLabel: '11월 26일 (목)',
+				iso: '2026-11-26',
+				kcal: 1760,
+				carb: 182,
+				protein: 118,
+				fat: 56,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'lsj-2',
+				shortLabel: '금',
+				fullLabel: '11월 27일 (금)',
+				iso: '2026-11-27',
+				kcal: 1840,
+				carb: 190,
+				protein: 124,
+				fat: 58,
+				score: 3.6,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'lsj-3',
+				shortLabel: '토',
+				fullLabel: '11월 28일 (토)',
+				iso: '2026-11-28',
+				kcal: 1980,
+				carb: 215,
+				protein: 110,
+				fat: 68,
+				score: 2.9,
+				slots: ['logged', 'logged', 'logged', 'warn']
+			},
+			{
+				id: 'lsj-4',
+				shortLabel: '일',
+				fullLabel: '11월 29일 (일)',
+				iso: '2026-11-29',
+				kcal: 1690,
+				carb: 175,
+				protein: 112,
+				fat: 52,
+				score: 3.4,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'lsj-5',
+				shortLabel: '월',
+				fullLabel: '11월 30일 (월)',
+				iso: '2026-11-30',
+				kcal: 1810,
+				carb: 188,
+				protein: 120,
+				fat: 55,
+				score: 3.6,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'lsj-6',
+				shortLabel: '화',
+				fullLabel: '12월 1일 (화)',
+				iso: '2026-12-01',
+				kcal: 1790,
+				carb: 184,
+				protein: 116,
+				fat: 57,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'lsj-7',
+				shortLabel: '수',
+				fullLabel: '12월 2일 (오늘)',
+				iso: '2026-12-02',
+				kcal: 1860,
+				carb: 196,
+				protein: 112,
+				fat: 60,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			}
+		],
+		month: [
+			{
+				id: 'lsj-m1',
+				shortLabel: '11/2주',
+				fullLabel: '11월 2주차 일평균',
+				kcal: 1850,
+				carb: 192,
+				protein: 115,
+				fat: 60,
+				score: 3.3,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'lsj-m2',
+				shortLabel: '11/3주',
+				fullLabel: '11월 3주차 일평균',
+				kcal: 1790,
+				carb: 186,
+				protein: 118,
+				fat: 55,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'lsj-m3',
+				shortLabel: '11/4주',
+				fullLabel: '11월 4주차 일평균',
+				kcal: 1815,
+				carb: 190,
+				protein: 116,
+				fat: 58,
+				score: 3.4,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			},
+			{
+				id: 'lsj-m4',
+				shortLabel: '12/1주',
+				fullLabel: '이번 주 (11/30~12/2)',
+				kcal: 1820,
+				carb: 189,
+				protein: 116,
+				fat: 57,
+				score: 3.5,
+				slots: ['logged', 'logged', 'logged', 'logged']
+			}
+		]
+	},
+	cma: {
+		photoAnalyzedCount: 9,
+		textOnlyCount: 3,
+		tagStats: [
+			{ label: '간편식', count: 6, avgScore: 2.9, kind: 'neutral' },
+			{ label: '채소', count: 4, avgScore: 3.2, kind: 'ok' },
+			{ label: '튀김 · 가공', count: 3, avgScore: 1.9, kind: 'warn' }
+		],
+		week: [
+			{
+				id: 'cma-1',
+				shortLabel: '목',
+				fullLabel: '11월 26일 (목)',
+				iso: '2026-11-26',
+				kcal: 1520,
+				carb: 178,
+				protein: 78,
+				fat: 52,
+				score: 3.0,
+				slots: ['logged', 'logged', 'none', 'logged']
+			},
+			{
+				id: 'cma-2',
+				shortLabel: '금',
+				fullLabel: '11월 27일 (금)',
+				iso: '2026-11-27',
+				kcal: 1680,
+				carb: 194,
+				protein: 84,
+				fat: 60,
+				score: 2.9,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'cma-3',
+				shortLabel: '토',
+				fullLabel: '11월 28일 (토)',
+				iso: '2026-11-28',
+				kcal: 0,
+				carb: 0,
+				protein: 0,
+				fat: 0,
+				score: null,
+				slots: ['none', 'none', 'none', 'none']
+			},
+			{
+				id: 'cma-4',
+				shortLabel: '일',
+				fullLabel: '11월 29일 (일)',
+				iso: '2026-11-29',
+				kcal: 1440,
+				carb: 162,
+				protein: 74,
+				fat: 48,
+				score: 3.1,
+				slots: ['logged', 'logged', 'none', 'none']
+			},
+			{
+				id: 'cma-5',
+				shortLabel: '월',
+				fullLabel: '11월 30일 (월)',
+				iso: '2026-11-30',
+				kcal: 1710,
+				carb: 190,
+				protein: 92,
+				fat: 58,
+				score: 3.2,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'cma-6',
+				shortLabel: '화',
+				fullLabel: '12월 1일 (화)',
+				iso: '2026-12-01',
+				kcal: 1640,
+				carb: 180,
+				protein: 88,
+				fat: 56,
+				score: 3.0,
+				slots: ['logged', 'logged', 'none', 'logged']
+			},
+			{
+				id: 'cma-7',
+				shortLabel: '수',
+				fullLabel: '12월 2일 (오늘)',
+				iso: '2026-12-02',
+				kcal: 620,
+				carb: 68,
+				protein: 38,
+				fat: 20,
+				score: 3.0,
+				slots: ['logged', 'none', 'err', 'warn']
+			}
+		],
+		month: [
+			{
+				id: 'cma-m1',
+				shortLabel: '11/2주',
+				fullLabel: '11월 2주차 일평균',
+				kcal: 1580,
+				carb: 180,
+				protein: 82,
+				fat: 54,
+				score: 2.9,
+				slots: ['logged', 'logged', 'none', 'logged']
+			},
+			{
+				id: 'cma-m2',
+				shortLabel: '11/3주',
+				fullLabel: '11월 3주차 일평균',
+				kcal: 1620,
+				carb: 184,
+				protein: 86,
+				fat: 55,
+				score: 3.0,
+				slots: ['logged', 'logged', 'logged', 'none']
+			},
+			{
+				id: 'cma-m3',
+				shortLabel: '11/4주',
+				fullLabel: '11월 4주차 일평균',
+				kcal: 1545,
+				carb: 176,
+				protein: 80,
+				fat: 52,
+				score: 3.0,
+				slots: ['logged', 'logged', 'none', 'logged']
+			},
+			{
+				id: 'cma-m4',
+				shortLabel: '12/1주',
+				fullLabel: '이번 주 (11/30~12/2)',
+				kcal: 1325,
+				carb: 146,
+				protein: 72,
+				fat: 45,
+				score: 3.1,
+				slots: ['logged', 'warn', 'err', 'none']
+			}
+		]
+	}
+};
 
-export const REPORT_CALENDAR = [
-	{ d: '19', iso: '2026-11-19', label: '11월 19일', cnt: 2, lvl: 1 },
-	{ d: '20', iso: '2026-11-20', label: '11월 20일', cnt: 4, lvl: 3 },
-	{ d: '21', iso: '2026-11-21', label: '11월 21일', cnt: 2, lvl: 1 },
-	{ d: '22', iso: '2026-11-22', label: '11월 22일', cnt: 1, lvl: 1 },
-	{ d: '23', iso: '2026-11-23', label: '11월 23일', cnt: 0, lvl: 0 },
-	{ d: '24', iso: '2026-11-24', label: '11월 24일', cnt: 3, lvl: 2 },
-	{ d: '25', iso: '2026-11-25', label: '11월 25일', cnt: 4, lvl: 3 },
-	{ d: '26', iso: '2026-11-26', label: '11월 26일', cnt: 1, lvl: 1 },
-	{ d: '27', iso: '2026-11-27', label: '11월 27일', cnt: 1, lvl: 1 },
-	{ d: '28', iso: '2026-11-28', label: '11월 28일', cnt: 1, lvl: 1 },
-	{ d: '29', iso: '2026-11-29', label: '11월 29일', cnt: 0, lvl: 0 },
-	{ d: '30', iso: '2026-11-30', label: '11월 30일', cnt: 2, lvl: 1 },
-	{ d: '1', iso: '2026-12-01', label: '12월 1일', cnt: 4, lvl: 3 },
-	{ d: '2', iso: '2026-12-02', label: '12월 2일', cnt: 2, lvl: 1 }
-] as const;
+export interface ReportCalendarCell {
+	d: string;
+	iso: string;
+	label: string;
+	cnt: number;
+	kcal: number;
+	future: boolean;
+	isToday: boolean;
+	slots: ('logged' | 'warn' | 'err' | 'none')[];
+}
+
+export const REPORT_CALENDAR: ReportCalendarCell[] = [
+	{
+		d: '16',
+		iso: '2026-11-16',
+		label: '11월 16일 (월)',
+		cnt: 3,
+		kcal: 1840,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'none']
+	},
+	{
+		d: '17',
+		iso: '2026-11-17',
+		label: '11월 17일 (화)',
+		cnt: 4,
+		kcal: 1960,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'logged']
+	},
+	{
+		d: '18',
+		iso: '2026-11-18',
+		label: '11월 18일 (수)',
+		cnt: 2,
+		kcal: 1380,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'none', 'none']
+	},
+	{
+		d: '19',
+		iso: '2026-11-19',
+		label: '11월 19일 (목)',
+		cnt: 2,
+		kcal: 1520,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'none', 'logged', 'none']
+	},
+	{
+		d: '20',
+		iso: '2026-11-20',
+		label: '11월 20일 (금)',
+		cnt: 4,
+		kcal: 2290,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'logged']
+	},
+	{
+		d: '21',
+		iso: '2026-11-21',
+		label: '11월 21일 (토)',
+		cnt: 2,
+		kcal: 1490,
+		future: false,
+		isToday: false,
+		slots: ['none', 'logged', 'logged', 'none']
+	},
+	{
+		d: '22',
+		iso: '2026-11-22',
+		label: '11월 22일 (일)',
+		cnt: 1,
+		kcal: 820,
+		future: false,
+		isToday: false,
+		slots: ['none', 'logged', 'none', 'none']
+	},
+	{
+		d: '23',
+		iso: '2026-11-23',
+		label: '11월 23일 (월)',
+		cnt: 0,
+		kcal: 0,
+		future: false,
+		isToday: false,
+		slots: ['none', 'none', 'none', 'none']
+	},
+	{
+		d: '24',
+		iso: '2026-11-24',
+		label: '11월 24일 (화)',
+		cnt: 3,
+		kcal: 1910,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'none']
+	},
+	{
+		d: '25',
+		iso: '2026-11-25',
+		label: '11월 25일 (수)',
+		cnt: 4,
+		kcal: 2040,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'logged']
+	},
+	{
+		d: '26',
+		iso: '2026-11-26',
+		label: '11월 26일 (목)',
+		cnt: 3,
+		kcal: 1920,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'none']
+	},
+	{
+		d: '27',
+		iso: '2026-11-27',
+		label: '11월 27일 (금)',
+		cnt: 4,
+		kcal: 2240,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'warn']
+	},
+	{
+		d: '28',
+		iso: '2026-11-28',
+		label: '11월 28일 (토)',
+		cnt: 3,
+		kcal: 1780,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'none', 'logged']
+	},
+	{
+		d: '29',
+		iso: '2026-11-29',
+		label: '11월 29일 (일)',
+		cnt: 3,
+		kcal: 1860,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'none']
+	},
+	{
+		d: '30',
+		iso: '2026-11-30',
+		label: '11월 30일 (월)',
+		cnt: 4,
+		kcal: 1990,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'logged']
+	},
+	{
+		d: '1',
+		iso: '2026-12-01',
+		label: '12월 1일 (화)',
+		cnt: 4,
+		kcal: 2050,
+		future: false,
+		isToday: false,
+		slots: ['logged', 'logged', 'logged', 'logged']
+	},
+	{
+		d: '2',
+		iso: '2026-12-02',
+		label: '12월 2일 (오늘)',
+		cnt: 2,
+		kcal: 1300,
+		future: false,
+		isToday: true,
+		slots: ['logged', 'warn', 'err', 'none']
+	},
+	{
+		d: '3',
+		iso: '2026-12-03',
+		label: '12월 3일 (목)',
+		cnt: 0,
+		kcal: 0,
+		future: true,
+		isToday: false,
+		slots: ['none', 'none', 'none', 'none']
+	},
+	{
+		d: '4',
+		iso: '2026-12-04',
+		label: '12월 4일 (금)',
+		cnt: 0,
+		kcal: 0,
+		future: true,
+		isToday: false,
+		slots: ['none', 'none', 'none', 'none']
+	},
+	{
+		d: '5',
+		iso: '2026-12-05',
+		label: '12월 5일 (토)',
+		cnt: 0,
+		kcal: 0,
+		future: true,
+		isToday: false,
+		slots: ['none', 'none', 'none', 'none']
+	},
+	{
+		d: '6',
+		iso: '2026-12-06',
+		label: '12월 6일 (일)',
+		cnt: 0,
+		kcal: 0,
+		future: true,
+		isToday: false,
+		slots: ['none', 'none', 'none', 'none']
+	}
+];
 
 export const STATIC_MEMBERS: MemberSummary[] = [
 	{

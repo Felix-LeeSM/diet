@@ -59,6 +59,7 @@ const DEV_STORAGE_KEY = 'diet-proto-dev-reports-v1';
 const DEFAULT_SELECTION: SwitcherSelection = {
 	role: 'R1',
 	combo: 'P1',
+	report: 'D3',
 	tone: 'T1',
 	toast: 'N1',
 	safari: 'S1',
@@ -222,6 +223,15 @@ export class DietStore {
 			this.subView = 'main';
 			this.closeSheet();
 			this.triggerWeekScroll(this.weekIdx, false);
+		}
+		if (axis === 'report') {
+			if (this.authView !== 'app' || this.role === 'admin') {
+				this.applyRoleCode('R1', false);
+			}
+			this.navTab = 'report';
+			this.subView = 'main';
+			this.closeSheet();
+			this.recordHistory();
 		}
 		if (axis === 'toast') {
 			this.triggerToast(this.toastIdx);

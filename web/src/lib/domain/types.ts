@@ -1,5 +1,6 @@
 export type RoleViewCode = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
 export type LayoutCode = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8';
+export type ReportVariant = 'D1' | 'D2' | 'D3' | 'D4';
 export type PaletteCode = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'T8' | 'T9' | 'T10';
 export type ToastVariant = 'N1' | 'N2' | 'N3' | 'N4' | 'N5' | 'N6';
 export type SafariMode = 'S0' | 'S1' | 'S2' | 'S3';
@@ -159,10 +160,39 @@ export interface OauthLinks {
 export interface SwitcherSelection {
 	role: RoleViewCode;
 	combo: LayoutCode;
+	report: ReportVariant;
 	tone: PaletteCode;
 	toast: ToastVariant;
 	safari: SafariMode;
 	nav: NavMode;
+}
+
+export interface ReportPoint {
+	id: string;
+	shortLabel: string;
+	fullLabel: string;
+	iso?: string;
+	kcal: number;
+	carb: number;
+	protein: number;
+	fat: number;
+	score: number | null;
+	slots: ('logged' | 'warn' | 'err' | 'none')[];
+}
+
+export interface TagStatRow {
+	label: string;
+	count: number;
+	avgScore: number;
+	kind: 'ok' | 'warn' | 'neutral';
+}
+
+export interface MemberReportDataset {
+	week: ReportPoint[];
+	month: ReportPoint[];
+	photoAnalyzedCount: number;
+	textOnlyCount: number;
+	tagStats: TagStatRow[];
 }
 
 export interface DevReportEntry {

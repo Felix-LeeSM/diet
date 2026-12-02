@@ -50,6 +50,16 @@ const AXES: AxisConfig[] = [
 		]
 	},
 	{
+		key: 'report',
+		label: '리포트 시안 (4종)',
+		options: [
+			{ code: 'D3', label: 'D3 · 영역 추세선', note: '선택 시 리포트 탭으로 바로 이동' },
+			{ code: 'D1', label: 'D1 · 목표 대역 막대' },
+			{ code: 'D2', label: 'D2 · 탄단지 균형' },
+			{ code: 'D4', label: 'D4 · 4식사 습관 매트릭스' }
+		]
+	},
+	{
 		key: 'tone',
 		label: '컬러 팔레트 (10종)',
 		options: [
@@ -139,7 +149,11 @@ onMount(() => {
 	return () => window.removeEventListener('keydown', onKey);
 });
 
-const summaryPill = $derived(`${store.sel.role} · ${store.sel.combo} · ${store.sel.tone}`);
+const summaryPill = $derived(
+	store.navTab === 'report'
+		? `${store.sel.role} · ${store.sel.report} · ${store.sel.tone}`
+		: `${store.sel.role} · ${store.sel.combo} · ${store.sel.tone}`
+);
 </script>
 
 <aside class="switcher-host" role="region" aria-label="상태 · 시안 전환기">

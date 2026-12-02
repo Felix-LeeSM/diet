@@ -214,7 +214,77 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
         page.locator(f"button:has-text('{toast_label}')").first.click()
         page.wait_for_timeout(150)
         assert_no_horizontal_overflow(page, f"Toast {toast_label} at 320px 150%")
+
+    for report_label in (
+        "D1 · 목표 대역 막대",
+        "D2 · 탄단지 균형",
+        "D3 · 영역 추세선",
+        "D4 · 4식사 습관 매트릭스",
+    ):
+        sw_open = page.get_by_role("button", name="시안 전환 패널 펼치기")
+        if sw_open.count() > 0:
+            sw_open.first.click()
+            page.wait_for_timeout(120)
+        page.locator(f"button:has-text('{report_label}')").first.click()
+        page.wait_for_timeout(150)
+        sw_close = page.get_by_role("button", name="시안 전환 패널 접기")
+        if sw_close.count() > 0:
+            sw_close.first.click()
+            page.wait_for_timeout(120)
+        assert_no_horizontal_overflow(page, f"Report {report_label} week 320px 150%")
+
+    assert page.locator(".day-pick-grid").count() == 0, "Duplicate weekday row below chart should be removed"
+    assert page.locator(".cal-meal-dot").count() == 0, "Calendar cells should use clean heatmap without tiny meal dots"
+    page.get_by_role("button", name="월간").click()
+    page.wait_for_timeout(150)
+    assert_no_horizontal_overflow(page, "Report D4 month 320px 150%")
     page.close()
+
+    # Check single-line Report headers/metrics at standard 390px viewport across D1~D4
+    rpage = browser.new_page(viewport={"width": 390, "height": 844})
+    rpage.goto(base_url, wait_until="networkidle")
+    rpage.wait_for_timeout(200)
+    for report_label in (
+        "D1 · 목표 대역 막대",
+        "D2 · 탄단지 균형",
+        "D3 · 영역 추세선",
+        "D4 · 4식사 습관 매트릭스",
+    ):
+        sw_open = rpage.get_by_role("button", name="시안 전환 패널 펼치기")
+        if sw_open.count() > 0:
+            sw_open.first.click()
+            rpage.wait_for_timeout(100)
+        rpage.locator(f"button:has-text('{report_label}')").first.click()
+        rpage.wait_for_timeout(150)
+        sw_close = rpage.get_by_role("button", name="시안 전환 패널 접기")
+        if sw_close.count() > 0:
+            sw_close.first.click()
+            rpage.wait_for_timeout(100)
+        wrapped = rpage.evaluate(
+            """() => {
+                const bad = [];
+                const rows = document.querySelectorAll(
+                    '.report-card-head, .hero-top-row, .hero-val-row, .tag-list-row, .ratio-legend, .inspect-top'
+                );
+                for (const row of rows) {
+                    const children = Array.from(row.children).filter((el) => el.getBoundingClientRect().height > 0);
+                    const tops = children.map((el) => Math.round(el.getBoundingClientRect().top));
+                    if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 10) {
+                        bad.push({ cls: row.className, tops, text: row.innerText });
+                    }
+                    for (const child of children) {
+                        const cs = getComputedStyle(child);
+                        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+                        if (child.getBoundingClientRect().height > lh * 1.7) {
+                            bad.push({ cls: child.className, h: child.getBoundingClientRect().height, lh, text: child.innerText });
+                        }
+                    }
+                }
+                return bad;
+            }"""
+        )
+        assert not wrapped, f"Unexpected multi-line wrap in {report_label} at 390px: {wrapped}"
+    rpage.close()
 
 
 def check_prototype_file_url(browser) -> None:
