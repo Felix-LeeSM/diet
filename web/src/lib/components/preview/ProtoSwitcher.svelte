@@ -51,14 +51,18 @@ const AXES: AxisConfig[] = [
 	},
 	{
 		key: 'tone',
-		label: '컬러 팔레트 (6종)',
+		label: '컬러 팔레트 (10종)',
 		options: [
 			{ code: 'T1', label: '딥 틸' },
 			{ code: 'T2', label: '토스 블루' },
 			{ code: 'T3', label: '당근 웜' },
 			{ code: 'T4', label: '모스 세이지' },
 			{ code: 'T5', label: '딥 바이올렛' },
-			{ code: 'T6', label: '다크 슬레이트' }
+			{ code: 'T6', label: '다크 슬레이트' },
+			{ code: 'T7', label: '올리브 린넨' },
+			{ code: 'T8', label: '에스프레소 오트' },
+			{ code: 'T9', label: '스틸 네이비' },
+			{ code: 'T10', label: '소프트 테라' }
 		]
 	},
 	{

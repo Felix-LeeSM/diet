@@ -115,13 +115,18 @@ function handleBackdropClick(event: MouseEvent): void {
 	}
 	.sheet-panel {
 		width: 100%;
+		min-width: 0;
 		background: var(--card);
 		border-radius: 24px 24px 0 0;
 		padding: 12px 16px 24px;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
 		gap: 12px;
 		max-height: 78%;
 		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
 		touch-action: pan-y;
 	}
 	.sheet-handle {

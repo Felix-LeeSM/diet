@@ -14,16 +14,17 @@ let { store }: Props = $props();
 	{#if store.role === 'trainer'}
 		<section class="w-card" style="padding:12px 16px" data-fb="트레이너 · 리포트 회원 선택 및 목표">
 			<div class="card-head">
-				<div style="display:flex;gap:6px;flex-wrap:wrap">
+				<div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 auto">
 					{#each store.members as member (member.id)}
 						<button
 							type="button"
 							class="t-mini-btn {store.activeMember === member.id ? 'soft' : ''}"
+							style="max-width:100%;min-width:0"
 							onclick={() => {
 								store.activeMember = member.id;
 							}}
 						>
-							{member.name}
+							<span class="trunc" title={member.name}>{member.name}</span>
 						</button>
 					{/each}
 				</div>

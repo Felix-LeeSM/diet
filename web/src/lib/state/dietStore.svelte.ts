@@ -36,7 +36,6 @@ import type {
 	CalendarCell,
 	DayMeta,
 	DevReportEntry,
-	FeedbackEntry,
 	HistorySnapshot,
 	Meal,
 	MealItem,
@@ -55,7 +54,6 @@ import type {
 	WeekWindow
 } from '../domain/types';
 
-const FB_STORAGE_KEY = 'diet-proto-feedbacks-v1';
 const DEV_STORAGE_KEY = 'diet-proto-dev-reports-v1';
 
 const DEFAULT_SELECTION: SwitcherSelection = {
@@ -170,14 +168,11 @@ export class DietStore {
 	fbKind = $state('개선');
 	fbAuthor = $state('');
 	fbText = $state('');
-	feedbacks = $state<FeedbackEntry[]>([]);
 	devKind = $state('버그/오류');
 	devDraft = $state('');
 	devIncludeCtx = $state(true);
 	devReports = $state<DevReportEntry[]>([]);
-	exportOpen = $state(false);
-	exportFmt = $state<'md' | 'json'>('md');
-	copiedMsg = $state('');
+	devHistoryOpen = $state(false);
 
 	scrollResetSignal = $state(0);
 	weekScrollSignal = $state<{ idx: number; smooth: boolean; seq: number }>({
@@ -192,7 +187,6 @@ export class DietStore {
 
 	constructor() {
 		this.meals = this.dayMeals.d17 ?? [];
-		this.feedbacks = readStoredList<FeedbackEntry>(FB_STORAGE_KEY);
 		this.devReports = readStoredList<DevReportEntry>(DEV_STORAGE_KEY);
 		if (typeof window !== 'undefined') {
 			const wide = window.innerWidth > 1080;
@@ -1268,50 +1262,50 @@ export class DietStore {
 		this.recordHistory();
 	}
 
-	saveFeedback(): void {
-		const text = this.fbText.trim();
-		if (!text || !this.fbTarget) {
+	sendComponentFeedback(): void {
+		const body = this.fbText.trim();
+		if (!body || !this.fbTarget) {
 			return;
 		}
 		const ctx = [this.sel.role, this.sel.combo, this.selectedDateTitle(), this.sel.tone].join(
 			' / '
 		);
-		this.feedbacks = [
-			...this.feedbacks,
+		this.devReports = [
+			...this.devReports,
 			{
 				id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
 				component: this.fbTarget,
 				kind: this.fbKind,
-				author: this.fbAuthor.trim(),
-				text,
+				sender: this.fbAuthor.trim() || this.displayName,
 				context: ctx,
-				createdAt: new Date().toISOString()
+				time: '방금',
+				body
 			}
 		];
-		writeStoredList(FB_STORAGE_KEY, this.feedbacks);
+		writeStoredList(DEV_STORAGE_KEY, this.devReports);
 		this.fbTarget = null;
 		this.fbText = '';
 		this.showCustomToast({
 			kind: 'ok',
-			title: `피드백 저장됨 (총 ${this.feedbacks.length}건)`,
-			body: '프로토타입별 누적 저장 · Export에서 내보내기 가능',
-			cta: '보기',
+			title: `개발자에게 전달됨 (총 ${this.devReports.length}건)`,
+			body: '보낸 의견은 [보낸 피드백]과 [내 정보]에서 확인할 수 있어요',
+			cta: '확인',
 			target: 'today'
 		});
 	}
 
-	feedbacksForTarget(): FeedbackEntry[] {
-		return this.feedbacks.filter((f) => f.component === this.fbTarget);
+	feedbacksForTarget(): DevReportEntry[] {
+		return this.devReports.filter((r) => r.component === this.fbTarget);
 	}
 
-	removeFeedback(id: string): void {
-		this.feedbacks = this.feedbacks.filter((f) => f.id !== id);
-		writeStoredList(FB_STORAGE_KEY, this.feedbacks);
+	removeDevReport(id: string): void {
+		this.devReports = this.devReports.filter((r) => r.id !== id);
+		writeStoredList(DEV_STORAGE_KEY, this.devReports);
 	}
 
-	clearFeedbacks(): void {
-		this.feedbacks = [];
-		writeStoredList(FB_STORAGE_KEY, this.feedbacks);
+	clearDevReports(): void {
+		this.devReports = [];
+		writeStoredList(DEV_STORAGE_KEY, this.devReports);
 	}
 
 	submitDevFeedback(): void {
@@ -1339,85 +1333,10 @@ export class DietStore {
 		this.showCustomToast({
 			kind: 'ok',
 			title: '개발자에게 전달됐습니다',
-			body: '보낸 의견은 [내 정보]와 Export에서도 확인할 수 있어요',
+			body: '보낸 의견은 [내 정보]와 [보낸 피드백]에서 확인할 수 있어요',
 			cta: '확인',
 			target: 'today'
 		});
-	}
-
-	exportContent(): string {
-		if (this.exportFmt === 'json') {
-			return JSON.stringify(
-				{ componentFeedbacks: this.feedbacks, devReports: this.devReports },
-				null,
-				2
-			);
-		}
-		const lines: string[] = [
-			`# diet UI 시안 피드백 (컴포넌트 ${this.feedbacks.length}건 · 개발자 제보 ${this.devReports.length}건)`,
-			''
-		];
-		this.feedbacks.forEach((f, i) => {
-			lines.push(`## ${i + 1}. [${f.kind}] ${f.component}`);
-			lines.push(`- 위치/설정: ${f.context}`);
-			if (f.author) {
-				lines.push(`- 작성자: ${f.author}`);
-			}
-			lines.push(`- 의견: ${f.text}`);
-			lines.push('');
-		});
-		if (this.devReports.length > 0) {
-			lines.push(`## 앱 내 개발자 제보 (${this.devReports.length}건)`, '');
-			this.devReports.forEach((r, idx) => {
-				lines.push(`### ${idx + 1}. [${r.kind}] ${r.sender} (${r.context})`);
-				lines.push(r.body);
-				lines.push('');
-			});
-		}
-		return lines.join('\n');
-	}
-
-	copyExport(): void {
-		if (typeof navigator !== 'undefined' && navigator.clipboard) {
-			navigator.clipboard
-				.writeText(this.exportContent())
-				.then(() => {
-					this.copiedMsg = '복사됨!';
-					setTimeout(() => {
-						this.copiedMsg = '';
-					}, 2000);
-				})
-				.catch(() => undefined);
-		}
-	}
-
-	sendToDeveloper(): void {
-		if (typeof navigator !== 'undefined' && navigator.clipboard) {
-			navigator.clipboard.writeText(this.exportContent()).catch(() => undefined);
-		}
-		this.copiedMsg = '개발자 전달용 복사됨!';
-		setTimeout(() => {
-			this.copiedMsg = '';
-		}, 2400);
-		this.showCustomToast({
-			kind: 'ok',
-			title: '개발자 전달용 리포트 준비됨',
-			body: 'Issue/Markdown 형식이 클립보드에 복사됐습니다',
-			cta: '확인',
-			target: 'today'
-		});
-	}
-
-	downloadExport(): void {
-		const isJson = this.exportFmt === 'json';
-		const blob = new Blob([this.exportContent()], {
-			type: isJson ? 'application/json' : 'text/markdown'
-		});
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = isJson ? 'diet-ui-feedback.json' : 'diet-ui-feedback.md';
-		a.click();
-		URL.revokeObjectURL(a.href);
 	}
 
 	resetAllState(): void {

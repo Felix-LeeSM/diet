@@ -11,7 +11,7 @@ tags: [agent-guide, prototype]
 `web/` (`pnpm -C web build:prototype`, which runs `vite build --mode single`
 with SvelteKit `bundleStrategy: 'inline'` and base64-inlined images). It opens
 directly over `file://` or HTTP with zero external files and includes all layout
-(`P1`~`P8`), palette (`T1`~`T6`), toast (`N1`~`N3`), Safari (`S0`~`S3`), nav
+(`P1`~`P8`), palette (`T1`~`T10`), toast (`N1`~`N3`), Safari (`S0`~`S3`), nav
 (`B1`~`B4`), and role/auth (`R1`~`R6`) variants.
 
 - Source components live in `web/src/`; regenerate `prototype/index.html` via

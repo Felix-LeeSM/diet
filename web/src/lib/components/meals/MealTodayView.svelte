@@ -202,8 +202,8 @@ function tapTile(meal: Meal): void {
 				{#if focused.status === 'analyzed'}
 					<div style="display:grid;gap:10px">
 						<div class="card-head">
-							<div>
-								<h2 class="card-title">{focused.label} · {focused.title}</h2>
+							<div class="wrap" style="flex:1 1 160px">
+								<h2 class="card-title wrap">{focused.label} · {focused.title}</h2>
 								<span class="card-sub tnum">
 									{focused.time} · {focused.tags} · 점수 {focused.score}/4 ·
 									{formatNum(mealKcal(focused, store.items))} kcal
@@ -212,6 +212,7 @@ function tapTile(meal: Meal): void {
 							<button
 								type="button"
 								class="t-mini-btn soft"
+								style="flex-shrink:0"
 								onclick={() => store.openMealDetail(focused.key)}
 							>
 								{store.role === 'trainer'
@@ -312,9 +313,9 @@ function tapTile(meal: Meal): void {
 						</div>
 						{#each focused.comments.slice(-2) as c (c.id)}
 							<div class="comment-bubble {c.isTrainer ? 'is-trainer' : ''}">
-								<div style="display:flex;justify-content:space-between;font-size:0.75rem">
-									<strong>{c.author}</strong>
-									<span style="color:var(--ink-3)" class="tnum">{c.time}</span>
+								<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
+									<strong class="wrap">{c.author}</strong>
+									<span style="color:var(--ink-3);flex-shrink:0" class="tnum">{c.time}</span>
 								</div>
 								<p class="wrap" style="color:var(--ink-2)">{c.body}</p>
 							</div>
@@ -370,7 +371,9 @@ function tapTile(meal: Meal): void {
 								<div class="thumb-empty">{m.status === 'analyzed' ? '글 기록' : m.label}</div>
 							{/if}
 							<div class="toss-mid">
-								<span class="toss-val tnum">{mealHeadline(m, store.items)}</span>
+								<span class="toss-val tnum trunc" title={mealHeadline(m, store.items)}>
+									{mealHeadline(m, store.items)}
+								</span>
 								<span class="toss-lbl trunc" title={mealSubline(m)}>{mealSubline(m)}</span>
 							</div>
 							<div style="display:flex;gap:4px;flex-shrink:0">
@@ -450,13 +453,14 @@ function tapTile(meal: Meal): void {
 							{#if m.status === 'analyzed'}
 								<div style="display:grid;gap:4px">
 									<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0">
-										<p class="wrap" style="font-size:0.8125rem;color:var(--ink-1);font-weight:700">
+										<p class="wrap" style="flex:1 1 auto;font-size:0.8125rem;color:var(--ink-1);font-weight:700">
 											{m.title}
 										</p>
 										{#if m.comments.length > 0}
 											<button
 												type="button"
 												class="t-mini-btn soft"
+												style="flex-shrink:0"
 												onclick={() => store.openMealDetail(m.key)}
 											>
 												댓글 {m.comments.length}
@@ -505,8 +509,10 @@ function tapTile(meal: Meal): void {
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
 			<section class="w-card" data-fb="P4 · 4장 가로 포토 스트립 카드">
 				<div class="card-head">
-					<div>
-						<span class="card-sub">오늘 · {store.activeMemberObj().name}</span>
+					<div class="wrap" style="flex:1 1 160px">
+						<span class="card-sub trunc" style="display:block" title="오늘 · {store.activeMemberObj().name}">
+							오늘 · {store.activeMemberObj().name}
+						</span>
 						<div class="kcal-big tnum">{formatNum(store.todayKcal())} kcal</div>
 					</div>
 					<span class="status-chip need tnum">{store.todaySummaryLine()}</span>
@@ -580,11 +586,11 @@ function tapTile(meal: Meal): void {
 					{#each store.mealsWithComments() as cm (cm.key)}
 						<div style="display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--hairline)">
 							<div class="card-head">
-								<strong style="font-size:0.875rem">{cm.label} · {cm.title}</strong>
+								<strong class="wrap" style="font-size:0.875rem;flex:1 1 160px">{cm.label} · {cm.title}</strong>
 								<button
 									type="button"
 									class="t-mini-btn soft"
-									style="padding:0 12px"
+									style="padding:0 12px;flex-shrink:0"
 									onclick={() => store.openMealDetail(cm.key)}
 								>
 									대화 {cm.comments.length}건 ›
@@ -592,9 +598,9 @@ function tapTile(meal: Meal): void {
 							</div>
 							{#each cm.comments.slice(-2) as c (c.id)}
 								<div class="comment-bubble {c.isTrainer ? 'is-trainer' : ''}">
-									<div style="display:flex;justify-content:space-between;font-size:0.75rem">
-										<strong>{c.author}</strong>
-										<span class="card-sub tnum">{c.time}</span>
+									<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
+										<strong class="wrap">{c.author}</strong>
+										<span class="card-sub tnum" style="flex-shrink:0">{c.time}</span>
 									</div>
 									<p class="wrap" style="color:var(--ink-2)">{c.body}</p>
 								</div>
@@ -636,8 +642,8 @@ function tapTile(meal: Meal): void {
 			<section class="w-card" data-fb="P5 · 4식사 진행 목록">
 				{#each store.meals as m (m.key)}
 					<div class="food-edit-row">
-						<div class="wrap">
-							<strong>{m.label}{m.status === 'analyzed' ? ` · ${m.title}` : ''}</strong>
+						<div class="wrap" style="flex:1 1 auto">
+							<strong class="wrap" style="display:block">{m.label}{m.status === 'analyzed' ? ` · ${m.title}` : ''}</strong>
 							<span class="card-sub" style="display:block">{mealSubline(m)}</span>
 						</div>
 						<div style="display:flex;gap:6px;flex-shrink:0">
@@ -699,7 +705,7 @@ function tapTile(meal: Meal): void {
 							<span class="status-chip {mealStatusKind(m)}" style="width:fit-content">
 								{m.label} · {mealStatusLabel(m, store.items)}
 							</span>
-							<strong class="tnum" style="font-size:0.875rem">
+							<strong class="tnum wrap" style="font-size:0.875rem">
 								{m.status === 'analyzed'
 									? `${formatNum(mealKcal(m, store.items))} kcal`
 									: m.status === 'empty'
@@ -785,8 +791,8 @@ function tapTile(meal: Meal): void {
 					{#if m.status === 'analyzed'}
 						<div style="display:grid;gap:6px">
 							<div class="card-head">
-								<div>
-									<h2 class="card-title" style="font-size:1.0625rem">{m.title}</h2>
+								<div class="wrap" style="flex:1 1 160px">
+									<h2 class="card-title wrap" style="font-size:1.0625rem">{m.title}</h2>
 									<span class="card-sub tnum">
 										{m.tags} · 탄 {m.carb}g · 단 {mealProt(m, store.items)}g · 지 {m.fat}g
 									</span>
@@ -794,6 +800,7 @@ function tapTile(meal: Meal): void {
 								<button
 									type="button"
 									class="t-mini-btn soft"
+									style="flex-shrink:0"
 									onclick={() => store.openMealDetail(m.key)}
 								>
 									{store.role === 'trainer' ? '상세 · 댓글' : '상세'}
@@ -826,12 +833,12 @@ function tapTile(meal: Meal): void {
 						{@const latest = m.comments[m.comments.length - 1]}
 						{#if latest}
 							<div class="comment-bubble {latest.isTrainer ? 'is-trainer' : ''}">
-								<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem">
-									<strong>{latest.author}</strong>
+								<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:0.75rem">
+									<strong class="wrap">{latest.author}</strong>
 									<button
 										type="button"
 										class="text-btn"
-										style="padding:0 8px;color:var(--accent);font-size:0.75rem"
+										style="padding:0 8px;color:var(--accent);font-size:0.75rem;flex-shrink:0"
 										onclick={() => store.openMealDetail(m.key)}
 									>
 										대화 {m.comments.length}건 ›
@@ -870,9 +877,9 @@ function tapTile(meal: Meal): void {
 				<div style="display:grid;gap:8px">
 					{#each store.meals as m (m.key)}
 						<div
-							style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--tile)"
+							style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--tile);min-width:0"
 						>
-							<span class="wrap" style="font-size:0.875rem">
+							<span class="wrap" style="font-size:0.875rem;flex:1 1 auto">
 								<strong>{m.label}</strong> · {mealStatusLabel(m, store.items)}
 								{#if m.comments.length > 0}
 									<span class="card-sub tnum"> · 댓글 {m.comments.length}</span>

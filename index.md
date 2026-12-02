@@ -9,6 +9,7 @@ okf_version: "0.2"
 * [.github Guide](.github/AGENTS.md) - GitHub Actions boundaries, production Environment secrets, branch policy, and the manual-until-automated review gate for diet.
 * [prototype Guide](prototype/AGENTS.md) - Boundary for the self-contained single-file HTML prototype under prototype/, generated from the SvelteKit app in web/.
 * [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
+* [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
 * [web Guide](web/AGENTS.md) - SvelteKit static frontend for diet, its build output, and the Biome, svelte-check, and Vitest commands that gate it.
 
 # Subdirectories

@@ -16,11 +16,11 @@ const avatarText = $derived(
 
 <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px">
 	<section class="w-card" data-fb="내 정보 · 프로필 카드">
-		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-			<div style="display:flex;align-items:center;gap:12px;min-width:0">
+		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0">
+			<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto">
 				<div class="avatar-circle">{avatarText}</div>
-				<div class="wrap">
-					<strong style="font-size:1.0625rem;display:block">{store.displayName}</strong>
+				<div class="wrap" style="flex:1 1 auto">
+					<strong class="wrap" style="font-size:1.0625rem;display:block">{store.displayName}</strong>
 					<span class="card-sub">{store.authSummaryText()}</span>
 					<span class="my-meta-chip">
 						{store.role === 'trainer'

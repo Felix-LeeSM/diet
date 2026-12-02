@@ -62,14 +62,14 @@ let { store }: Props = $props();
 		<div class="toss-rows">
 			<div class="toss-row" style="grid-template-columns:minmax(0,1fr) auto">
 				<div class="toss-mid">
-					<span class="toss-val">김트레이너</span>
+					<span class="toss-val trunc" title="김트레이너">김트레이너</span>
 					<span class="toss-lbl">트레이너 · 연결 회원 3명</span>
 				</div>
 				<span class="status-chip done">정상</span>
 			</div>
 			<div class="toss-row" style="grid-template-columns:minmax(0,1fr) auto">
 				<div class="toss-mid">
-					<span class="toss-val">박지훈 외 2명</span>
+					<span class="toss-val trunc" title="박지훈 외 2명">박지훈 외 2명</span>
 					<span class="toss-lbl">회원</span>
 				</div>
 				<span class="status-chip done">정상</span>

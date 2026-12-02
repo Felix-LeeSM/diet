@@ -31,13 +31,14 @@ let { store }: Props = $props();
 			out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
 		>
 			<div class="card-head">
-				<div>
+				<div class="wrap" style="flex:1 1 auto">
 					<span style="font-size:0.75rem;color:#166b5b;font-weight:700">선택한 컴포넌트</span>
-					<h2 style="font-size:1.0625rem">{store.fbTarget}</h2>
+					<h2 class="wrap" style="font-size:1.0625rem">{store.fbTarget}</h2>
 				</div>
 				<button
 					type="button"
 					class="collab-btn"
+					style="flex-shrink:0"
 					onclick={() => {
 						store.fbTarget = null;
 					}}
@@ -56,7 +57,7 @@ let { store }: Props = $props();
 					</span>
 					{#each store.feedbacksForTarget() as item (item.id)}
 						<div style="font-size:0.75rem;color:#191f28" class="wrap">
-							[{item.context}] {item.text}
+							[{item.context}] {item.body}
 						</div>
 					{/each}
 				</div>
@@ -103,15 +104,15 @@ let { store }: Props = $props();
 				type="button"
 				class="soft-cta"
 				style="background:#166b5b;color:#ffffff"
-				onclick={() => store.saveFeedback()}
+				onclick={() => store.sendComponentFeedback()}
 			>
-				피드백 저장
+				개발자에게 보내기
 			</button>
 		</div>
 	</div>
 {/if}
 
-{#if store.exportOpen}
+{#if store.devHistoryOpen}
 	<div
 		class="modal-overlay"
 		role="presentation"
@@ -119,7 +120,7 @@ let { store }: Props = $props();
 		out:fade={{ duration: motionDuration(140) }}
 		onclick={(e) => {
 			if (e.target === e.currentTarget) {
-				store.exportOpen = false;
+				store.devHistoryOpen = false;
 			}
 		}}
 	>
@@ -127,112 +128,63 @@ let { store }: Props = $props();
 			class="modal-card"
 			role="dialog"
 			aria-modal="true"
-			aria-label="피드백 Export"
+			aria-label="개발자에게 보낸 피드백"
 			in:scale={{ start: 0.94, duration: motionDuration(200), opacity: 0 }}
 			out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
 		>
 			<div class="card-head">
 				<div>
-					<h2 style="font-size:1.0625rem">피드백 내보내기 · 개발자 전달</h2>
-					<span style="font-size:0.75rem;color:#616c79">
-						컴포넌트 의견 {store.feedbacks.length}건 · 앱 내 개발자 제보 {store.devReports.length}건
-					</span>
+					<h2 style="font-size:1.0625rem">개발자에게 보낸 피드백</h2>
+					<span style="font-size:0.75rem;color:#616c79">총 {store.devReports.length}건 전달됨</span>
 				</div>
 				<button
 					type="button"
 					class="collab-btn"
 					onclick={() => {
-						store.exportOpen = false;
+						store.devHistoryOpen = false;
 					}}
 				>
 					닫기
 				</button>
 			</div>
-			{#if store.feedbacks.length === 0 && store.devReports.length === 0}
+			{#if store.devReports.length === 0}
 				<p style="font-size:0.875rem;color:#4e5968">
-					아직 저장된 피드백이 없습니다. [컴포넌트 피드백]이나 앱 안 [내 정보 → 의견·불편 보내기]로
-					의견을 남길 수 있어요.
+					아직 보낸 피드백이 없습니다. [컴포넌트 피드백]이나 앱 안 [내 정보 → 의견·불편 보내기]로
+					개발자에게 바로 보낼 수 있어요.
 				</p>
 			{:else}
 				<div style="display:grid;gap:10px">
-					<div style="display:grid;gap:6px;max-height:150px;overflow:auto">
-						{#each store.feedbacks as f (f.id)}
+					<div style="display:grid;gap:6px;max-height:280px;overflow:auto">
+						{#each store.devReports.slice().reverse() as report (report.id)}
 							<div style="background:#f5f6f8;border-radius:12px;padding:12px;display:grid;gap:4px">
 								<div
-									style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.75rem"
+									style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:0.75rem"
 								>
-									<strong>[{f.kind}] {f.component}</strong>
+									<strong class="wrap">
+										[{report.kind}] {report.component || '앱 내 의견'}
+									</strong>
 									<button
 										type="button"
-										style="min-width:44px;min-height:44px;padding:0 8px;border:0;background:transparent;color:#9e2121;cursor:pointer;font-weight:700"
-										onclick={() => store.removeFeedback(f.id)}
+										style="min-width:44px;min-height:44px;padding:0 8px;border:0;background:transparent;color:#9e2121;cursor:pointer;font-weight:700;flex-shrink:0"
+										onclick={() => store.removeDevReport(report.id)}
 									>
 										삭제
 									</button>
 								</div>
-								<p style="font-size:0.8125rem;color:#191f28" class="wrap">{f.text}</p>
-								<span style="font-size:0.75rem;color:#616c79">
-									{f.author || '익명'} · {f.context}
+								<p style="font-size:0.8125rem;color:#191f28" class="wrap">{report.body}</p>
+								<span style="font-size:0.75rem;color:#616c79" class="wrap">
+									{report.sender} · {report.context}
 								</span>
 							</div>
 						{/each}
 					</div>
-					<div class="seg-control" style="background:#f2f4f6">
-						<button
-							type="button"
-							class="seg-btn"
-							aria-pressed={store.exportFmt === 'md'}
-							onclick={() => {
-								store.exportFmt = 'md';
-							}}
-						>
-							Markdown
-						</button>
-						<button
-							type="button"
-							class="seg-btn"
-							aria-pressed={store.exportFmt === 'json'}
-							onclick={() => {
-								store.exportFmt = 'json';
-							}}
-						>
-							JSON
-						</button>
-					</div>
-					<pre class="export-pre">{store.exportContent()}</pre>
-					<div style="display:flex;flex-wrap:wrap;gap:8px">
-						<button
-							type="button"
-							class="soft-cta"
-							style="flex:1;background:#166b5b;color:#ffffff"
-							onclick={() => store.copyExport()}
-						>
-							<span>{store.copiedMsg || '클립보드 복사'}</span>
-						</button>
-						<button
-							type="button"
-							class="collab-btn"
-							style="flex:1;justify-content:center;min-height:44px"
-							onclick={() => store.downloadExport()}
-						>
-							파일 다운로드
-						</button>
-					</div>
-					<button
-						type="button"
-						class="collab-btn"
-						style="justify-content:center;min-height:44px;border-color:#166b5b;color:#166b5b"
-						onclick={() => store.sendToDeveloper()}
-					>
-						개발자에게 바로 전달 (Issue 형식 복사 · 전송 기록)
-					</button>
 					<button
 						type="button"
 						class="collab-btn"
 						style="justify-content:center;color:#9e2121"
-						onclick={() => store.clearFeedbacks()}
+						onclick={() => store.clearDevReports()}
 					>
-						피드백 목록 비우기
+						기록 비우기
 					</button>
 				</div>
 			{/if}
@@ -317,42 +269,5 @@ let { store }: Props = $props();
 		background: #e6f2ef;
 		border-color: #166b5b;
 		color: #166b5b;
-	}
-	.seg-control {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		padding: 4px;
-		border-radius: 12px;
-		gap: 4px;
-	}
-	.seg-btn {
-		min-width: 44px;
-		min-height: 44px;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: #4e5968;
-		font-size: 0.875rem;
-		cursor: pointer;
-	}
-	.seg-btn[aria-pressed="true"] {
-		background: #ffffff;
-		color: #191f28;
-		font-weight: 700;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-	}
-	.export-pre {
-		margin: 0;
-		padding: 12px;
-		border-radius: 8px;
-		background: #f5f6f8;
-		color: #191f28;
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 0.75rem;
-		line-height: 1.5;
-		max-height: 220px;
-		overflow: auto;
-		white-space: pre-wrap;
-		word-break: break-word;
 	}
 </style>

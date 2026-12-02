@@ -40,8 +40,8 @@ const activeMember = $derived(store.activeMemberObj());
 					onclick={() => store.openMemberAsTrainer(m.id)}
 				>
 					<div class="card-head">
-						<div>
-							<strong style="font-size:1rem">{m.name} 회원</strong>
+						<div class="wrap" style="flex:1 1 160px">
+							<strong class="wrap" style="font-size:1rem">{m.name} 회원</strong>
 							<div class="card-sub tnum">
 								{formatNum(m.kcal)} / {formatNum(m.goal)} kcal · 점수 {m.score}
 							</div>
@@ -63,10 +63,10 @@ const activeMember = $derived(store.activeMemberObj());
 						{/each}
 					</div>
 					<div
-						style="display:flex;justify-content:space-between;align-items:center;font-size:0.8125rem;color:var(--ink-2)"
+						style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:0.8125rem;color:var(--ink-2)"
 					>
-						<span class="wrap">{m.lastNote}</span>
-						<span style="color:var(--accent);font-weight:700;white-space:nowrap">열람 ›</span>
+						<span class="wrap" style="flex:1 1 auto">{m.lastNote}</span>
+						<span style="color:var(--accent);font-weight:700;white-space:nowrap;flex-shrink:0">열람 ›</span>
 					</div>
 				</button>
 			{/each}
@@ -100,7 +100,9 @@ const activeMember = $derived(store.activeMemberObj());
 						>
 							<img class="thumb-48" src={m.avatarImg} alt="{m.name} 최근 식사" />
 							<div class="toss-mid">
-								<span class="toss-val">{m.name} · {formatNum(m.kcal)} kcal</span>
+								<span class="toss-val trunc" title="{m.name} · {formatNum(m.kcal)} kcal">
+									{m.name} · {formatNum(m.kcal)} kcal
+								</span>
 								<span class="toss-lbl trunc" title="목표 {formatNum(m.goal)} · {m.lastNote}">
 									목표 {formatNum(m.goal)} · {m.lastNote}
 								</span>
@@ -122,11 +124,11 @@ const activeMember = $derived(store.activeMemberObj());
 			{#each members as m (m.id)}
 				<article class="w-card" style="padding:14px 16px" data-fb="트레이너 P3 · 회원 타임라인 카드">
 					<div class="card-head">
-						<div style="display:flex;align-items:center;gap:6px">
+						<div class="wrap" style="display:flex;align-items:center;gap:6px;flex:1 1 160px">
 							{#if m.statusKind === 'need'}
 								<span class="pulse-dot" aria-hidden="true"></span>
 							{/if}
-							<strong>{m.timeLabel} · {m.name} 회원</strong>
+							<strong class="wrap">{m.timeLabel} · {m.name} 회원</strong>
 						</div>
 						<span class="status-chip {m.statusKind}">{m.statusLabel}</span>
 					</div>
@@ -191,8 +193,8 @@ const activeMember = $derived(store.activeMemberObj());
 			{#each store.filteredMembers() as m (m.id)}
 				<section class="w-card" data-fb="트레이너 P4 · 코멘트 중심 카드">
 					<div class="card-head">
-						<div>
-							<strong>{m.name} 회원</strong>
+						<div class="wrap" style="flex:1 1 160px">
+							<strong class="wrap">{m.name} 회원</strong>
 							<span class="card-sub tnum" style="display:block">
 								{formatNum(m.kcal)} / {formatNum(m.goal)} kcal
 							</span>
@@ -200,9 +202,9 @@ const activeMember = $derived(store.activeMemberObj());
 						<span class="status-chip {m.statusKind}">{m.statusLabel}</span>
 					</div>
 					<div class="comment-bubble {m.statusKind === 'need' ? 'is-trainer' : ''}">
-						<div style="display:flex;justify-content:space-between;font-size:0.75rem">
-							<strong>{m.commentPreviewAuthor}</strong>
-							<span class="card-sub tnum">{m.timeLabel}</span>
+						<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
+							<strong class="wrap">{m.commentPreviewAuthor}</strong>
+							<span class="card-sub tnum" style="flex-shrink:0">{m.timeLabel}</span>
 						</div>
 						<p class="wrap" style="color:var(--ink-2)">{m.commentPreviewBody}</p>
 					</div>
@@ -239,13 +241,13 @@ const activeMember = $derived(store.activeMemberObj());
 			{#each members as m (m.id)}
 				<section class="w-card" data-fb="트레이너 P5 · 회원 목표 달성 막대">
 					<div class="card-head">
-						<div>
-							<strong>{m.name} 회원</strong>
+						<div class="wrap" style="flex:1 1 160px">
+							<strong class="wrap">{m.name} 회원</strong>
 							<span class="card-sub tnum" style="display:block">
 								점수 {m.score} · 단백 {m.protein}g
 							</span>
 						</div>
-						<span class="tnum" style="font-weight:700;color:var(--accent)">
+						<span class="tnum" style="font-weight:700;color:var(--accent);flex-shrink:0">
 							{Math.round((m.kcal / m.goal) * 100)}%
 						</span>
 					</div>
@@ -311,7 +313,7 @@ const activeMember = $derived(store.activeMemberObj());
 						onclick={() => store.openMemberAsTrainer(m.id)}
 					>
 						<div class="wrap">
-							<strong style="display:block;font-size:0.875rem">{m.name}</strong>
+							<strong class="wrap" style="display:block;font-size:0.875rem">{m.name}</strong>
 							<span class="card-sub tnum" style="font-size:0.75rem">
 								{formatNum(m.kcal)}kcal · {m.statusLabel}
 							</span>
@@ -330,19 +332,20 @@ const activeMember = $derived(store.activeMemberObj());
 					<button
 						type="button"
 						class="member-chip-btn"
+						style="max-width:100%;min-width:0"
 						aria-pressed={store.activeMember === m.id}
 						onclick={() => {
 							store.activeMember = m.id;
 						}}
 					>
-						<span>{m.name}</span>
+						<span class="trunc" title={m.name}>{m.name}</span>
 					</button>
 				{/each}
 			</div>
 			<section class="w-card" data-fb="트레이너 P7 · 선택 회원 저널 포커스">
 				<div class="card-head">
-					<div>
-						<h2 class="card-title" style="font-size:1.0625rem">{activeMember.name} 회원의 오늘</h2>
+					<div class="wrap" style="flex:1 1 160px">
+						<h2 class="card-title wrap" style="font-size:1.0625rem">{activeMember.name} 회원의 오늘</h2>
 						<span class="card-sub tnum">
 							{formatNum(activeMember.kcal)} / {formatNum(activeMember.goal)} kcal · 점수
 							{activeMember.score}
@@ -386,10 +389,10 @@ const activeMember = $derived(store.activeMemberObj());
 				<div style="display:grid;gap:6px">
 					{#each members as m (m.id)}
 						<div
-							style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:var(--tile)"
+							style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:var(--tile);min-width:0"
 						>
-							<div class="wrap" style="min-width:0">
-								<strong style="font-size:0.875rem">{m.name}</strong>
+							<div class="wrap" style="min-width:0;flex:1 1 auto">
+								<strong class="wrap" style="font-size:0.875rem">{m.name}</strong>
 								<span class="card-sub tnum" style="margin-left:6px">
 									{formatNum(m.kcal)}kcal · {m.score}
 								</span>

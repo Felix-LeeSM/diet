@@ -38,20 +38,21 @@ const totalMethods = $derived(store.totalAuthMethods());
 		</div>
 	{/if}
 
-	<div style="display:grid;gap:8px">
-		<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+	<div style="display:grid;gap:8px;min-width:0">
+		<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0">
 			<strong style="font-size:0.875rem">패스키 (Face ID · 지문)</strong>
 			<span class="card-sub tnum">{store.passkeys.length}개 등록</span>
 		</div>
 		{#each store.passkeys as pk (pk.id)}
 			<div class="auth-method-row">
-				<div class="wrap">
-					<strong style="display:block;font-size:0.875rem">{pk.label}</strong>
+				<div class="wrap" style="flex:1 1 160px">
+					<strong class="wrap" style="display:block;font-size:0.875rem">{pk.label}</strong>
 					<span class="card-sub tnum">{pk.addedAt} 등록</span>
 				</div>
 				<button
 					type="button"
 					class="t-mini-btn err"
+					style="flex-shrink:0"
 					disabled={totalMethods <= 1}
 					onclick={() => store.removePasskey(pk.id)}
 				>
@@ -62,32 +63,33 @@ const totalMethods = $derived(store.totalAuthMethods());
 		{#if store.passkeys.length === 0}
 			<p class="card-sub" style="padding:4px 0">등록된 패스키가 없습니다.</p>
 		{/if}
-		<div style="display:flex;gap:8px;align-items:center">
+		<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0">
 			<input
 				id="new-pk-label"
 				type="text"
 				class="m-input"
-				style="min-height:44px"
+				style="flex:1 1 160px;width:0;min-height:44px"
 				placeholder="기기 이름 (예: iPad · 회사 맥)"
 				aria-label="새 패스키 기기 이름"
 				bind:value={store.newPasskeyLabel}
 			/>
-			<button type="button" class="soft-cta" onclick={() => store.addPasskey()}>
+			<button type="button" class="soft-cta" style="max-width:100%" onclick={() => store.addPasskey()}>
 				+ 패스키 추가
 			</button>
 		</div>
 	</div>
 
-	<div style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--hairline)">
+	<div style="display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--hairline);min-width:0">
 		<strong style="font-size:0.875rem">소셜 계정 연결</strong>
 		<div class="auth-method-row">
-			<div class="wrap">
+			<div class="wrap" style="flex:1 1 160px">
 				<strong style="display:block;font-size:0.875rem">Google</strong>
 				<span class="card-sub wrap">{store.oauth.google || '연결되지 않음'}</span>
 			</div>
 			<button
 				type="button"
 				class="t-mini-btn {store.oauth.google ? 'err' : 'soft'}"
+				style="flex-shrink:0"
 				disabled={Boolean(store.oauth.google) && totalMethods <= 1}
 				onclick={() => store.toggleOauthLink('google')}
 			>
@@ -95,13 +97,14 @@ const totalMethods = $derived(store.totalAuthMethods());
 			</button>
 		</div>
 		<div class="auth-method-row">
-			<div class="wrap">
+			<div class="wrap" style="flex:1 1 160px">
 				<strong style="display:block;font-size:0.875rem">Kakao</strong>
 				<span class="card-sub wrap">{store.oauth.kakao || '연결되지 않음'}</span>
 			</div>
 			<button
 				type="button"
 				class="t-mini-btn {store.oauth.kakao ? 'err' : 'soft'}"
+				style="flex-shrink:0"
 				disabled={Boolean(store.oauth.kakao) && totalMethods <= 1}
 				onclick={() => store.toggleOauthLink('kakao')}
 			>
@@ -120,11 +123,16 @@ const totalMethods = $derived(store.totalAuthMethods());
 <style>
 	.auth-method-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px;
+		gap: 8px 10px;
 		padding: 10px 12px;
 		border-radius: 12px;
 		background: var(--tile);
+		min-width: 0;
+	}
+	.auth-method-row > * {
+		min-width: 0;
 	}
 </style>

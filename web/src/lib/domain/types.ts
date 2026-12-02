@@ -1,6 +1,6 @@
 export type RoleViewCode = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
 export type LayoutCode = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8';
-export type PaletteCode = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6';
+export type PaletteCode = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'T8' | 'T9' | 'T10';
 export type ToastVariant = 'N1' | 'N2' | 'N3';
 export type SafariMode = 'S0' | 'S1' | 'S2' | 'S3';
 export type NavMode = 'B1' | 'B2' | 'B3' | 'B4';
@@ -165,16 +165,6 @@ export interface SwitcherSelection {
 	nav: NavMode;
 }
 
-export interface FeedbackEntry {
-	id: string;
-	component: string;
-	kind: string;
-	author: string;
-	text: string;
-	context: string;
-	createdAt: string;
-}
-
 export interface DevReportEntry {
 	id: string;
 	kind: string;
@@ -182,6 +172,7 @@ export interface DevReportEntry {
 	context: string;
 	time: string;
 	body: string;
+	component?: string;
 }
 
 export interface HistorySnapshot {

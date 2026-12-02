@@ -49,8 +49,8 @@ onMount(() => {
 		}
 		if (store.fbTarget) {
 			store.fbTarget = null;
-		} else if (store.exportOpen) {
-			store.exportOpen = false;
+		} else if (store.devHistoryOpen) {
+			store.devHistoryOpen = false;
 		} else if (store.sheet) {
 			store.closeSheet();
 		} else if (store.navMenuOpen) {

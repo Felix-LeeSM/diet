@@ -66,21 +66,31 @@ const topBorderStyle = $derived(
 			{:else if store.navTab === 'today' && store.role === 'trainer' && !store.trainerViewingMember}
 				<h1 class="m-month-title">담당 회원 (김트레이너)</h1>
 			{:else if store.navTab === 'today' && store.role === 'trainer' && store.trainerViewingMember}
-				<button type="button" class="text-btn" onclick={() => store.backToTrainerList()}>
-					<ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
-					<span>{store.activeMemberObj().name} 회원</span>
+				<button
+					type="button"
+					class="text-btn"
+					style="min-width:0;flex:1 1 auto;justify-content:flex-start"
+					onclick={() => store.backToTrainerList()}
+				>
+					<ChevronLeft size={18} strokeWidth={2.2} style="flex-shrink:0" aria-hidden="true" />
+					<span class="trunc" title="{store.activeMemberObj().name} 회원">
+						{store.activeMemberObj().name} 회원
+					</span>
 				</button>
 			{:else if store.navTab === 'today' && store.role === 'admin'}
 				<h1 class="m-month-title">운영 현황</h1>
 			{:else if store.navTab === 'report'}
-				<h1 class="m-month-title">
+				<h1
+					class="m-month-title trunc"
+					title={store.role === 'trainer' ? `${store.activeMemberObj().name} 리포트` : '리포트'}
+				>
 					{store.role === 'trainer' ? `${store.activeMemberObj().name} 리포트` : '리포트'}
 				</h1>
 			{:else if store.navTab === 'my'}
 				<h1 class="m-month-title">내 정보</h1>
 			{/if}
 
-			<div style="display:flex;align-items:center;gap:2px">
+			<div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
 				<button
 					type="button"
 					class="bell-btn"
@@ -207,15 +217,23 @@ const topBorderStyle = $derived(
 	</header>
 {:else if store.authView === 'app' && store.subView === 'detail'}
 	<header class="m-topbar" style="border-bottom:1px solid var(--hairline)">
-		<button type="button" class="text-btn" onclick={() => store.goSubView('main')}>
-			<ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
-			<span>{store.role === 'trainer' ? store.activeMemberObj().name : '오늘'}</span>
+		<button
+			type="button"
+			class="text-btn"
+			style="min-width:0;max-width:42%;justify-content:flex-start"
+			onclick={() => store.goSubView('main')}
+		>
+			<ChevronLeft size={18} strokeWidth={2.2} style="flex-shrink:0" aria-hidden="true" />
+			<span class="trunc" title={store.role === 'trainer' ? store.activeMemberObj().name : '오늘'}>
+				{store.role === 'trainer' ? store.activeMemberObj().name : '오늘'}
+			</span>
 		</button>
-		<strong style="font-size:1rem">{store.activeDetailMeal().label} 상세</strong>
+		<strong class="trunc" style="font-size:1rem">{store.activeDetailMeal().label} 상세</strong>
 		{#if store.canTraineeEdit()}
 			<button
 				type="button"
 				class="icon-btn"
+				style="flex-shrink:0"
 				aria-label="식사 관리"
 				onclick={() => {
 					store.sheet = 'mealActions';
@@ -224,7 +242,7 @@ const topBorderStyle = $derived(
 				<MoreVertical size={18} strokeWidth={2} aria-hidden="true" />
 			</button>
 		{:else}
-			<span style="width:44px"></span>
+			<span style="width:44px;flex-shrink:0"></span>
 		{/if}
 	</header>
 {/if}

@@ -86,16 +86,21 @@ const maxPhotos = $derived(store.uploadSlot === 'snack' ? 4 : 2);
 		{/if}
 	</div>
 
-	<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+	<div style="display:flex;flex-wrap:wrap;gap:8px">
 		<button
 			type="button"
 			class="t-mini-btn"
-			style="height:40px"
+			style="flex:1 1 150px;min-height:44px;height:auto;padding:8px 12px"
 			onclick={() => store.submitUpload('queued')}
 		>
 			분석 요청 (~15분)
 		</button>
-		<button type="button" class="soft-cta" onclick={() => store.submitUpload('analyzed')}>
+		<button
+			type="button"
+			class="soft-cta"
+			style="flex:1 1 150px"
+			onclick={() => store.submitUpload('analyzed')}
+		>
 			올리고 바로 결과 보기
 		</button>
 	</div>

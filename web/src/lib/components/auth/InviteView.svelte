@@ -47,8 +47,8 @@ let { store }: Props = $props();
 	{:else if store.inviteExistingLoggedIn}
 		<section class="w-card" data-fb="초대 수락 · 기존 계정 연결">
 			<div class="auth-method-row">
-				<div class="wrap">
-					<strong style="display:block;font-size:0.9375rem">{store.displayName}</strong>
+				<div class="wrap" style="flex:1 1 auto">
+					<strong class="wrap" style="display:block;font-size:0.9375rem">{store.displayName}</strong>
 					<span class="card-sub">현재 로그인됨 · {store.authSummaryText()}</span>
 				</div>
 				<span class="status-chip done">유지</span>

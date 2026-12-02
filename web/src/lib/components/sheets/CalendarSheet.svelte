@@ -114,6 +114,11 @@ const cells = $derived(store.calGridCells());
 		gap: 4px;
 		cursor: pointer;
 	}
+	.week-nav-btn::after {
+		content: "";
+		position: absolute;
+		inset: -8px 0;
+	}
 	.week-nav-btn:disabled {
 		opacity: 0.32;
 		cursor: default;

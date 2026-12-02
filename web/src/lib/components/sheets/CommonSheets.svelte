@@ -39,8 +39,12 @@ let { store }: Props = $props();
 >
 	{@const item = store.editingItem}
 	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">{item ? item.name : ''}</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
+		<h2 class="card-title wrap" style="font-size:1.0625rem;flex:1 1 160px">
+			{item ? item.name : ''}
+		</h2>
+		<button type="button" class="text-btn" style="flex-shrink:0" onclick={() => store.closeSheet()}>
+			닫기
+		</button>
 	</div>
 	{#if item}
 		<div class="card-sub tnum">
@@ -121,10 +125,12 @@ let { store }: Props = $props();
 	onClose={() => store.closeSheet()}
 >
 	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">
+		<h2 class="card-title wrap" style="font-size:1.0625rem;flex:1 1 160px">
 			{store.activeMemberObj().name} 회원 일일 목표
 		</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
+		<button type="button" class="text-btn" style="flex-shrink:0" onclick={() => store.closeSheet()}>
+			닫기
+		</button>
 	</div>
 	<div style="display:grid;gap:10px">
 		<div>
@@ -293,9 +299,11 @@ let { store }: Props = $props();
 				<div
 					style="background:var(--tile);border-radius:10px;padding:8px 10px;font-size:0.75rem;display:grid;gap:2px"
 				>
-					<div style="display:flex;justify-content:space-between">
-						<strong>[{report.kind}] {report.sender}</strong>
-						<span class="card-sub tnum">{report.time}</span>
+					<div style="display:flex;justify-content:space-between;gap:8px;min-width:0">
+						<strong class="wrap">
+							[{report.kind}] {report.component ? `${report.component} · ` : ''}{report.sender}
+						</strong>
+						<span class="card-sub tnum" style="flex-shrink:0">{report.time}</span>
 					</div>
 					<p class="wrap" style="color:var(--ink-2)">{report.body}</p>
 				</div>

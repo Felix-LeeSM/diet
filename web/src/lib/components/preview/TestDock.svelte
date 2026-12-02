@@ -7,7 +7,7 @@ interface Props {
 
 let { store }: Props = $props();
 
-const fbTotal = $derived(store.feedbacks.length + store.devReports.length);
+const fbTotal = $derived(store.devReports.length);
 </script>
 
 <aside
@@ -119,10 +119,10 @@ const fbTotal = $derived(store.feedbacks.length + store.devReports.length);
 						type="button"
 						class="test-chip-btn"
 						onclick={() => {
-							store.exportOpen = true;
+							store.devHistoryOpen = true;
 						}}
 					>
-						<span>Export</span>
+						<span>보낸 피드백</span>
 						{#if fbTotal > 0}
 							<span class="fb-count-pill tnum">{fbTotal}</span>
 						{/if}

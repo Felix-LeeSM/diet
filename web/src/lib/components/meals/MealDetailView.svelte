@@ -76,8 +76,8 @@ const meal = $derived(store.activeDetailMeal());
 					disabled={!store.canTraineeEdit()}
 					onclick={() => store.openGramsEditor(item)}
 				>
-					<div class="wrap">
-						<div style="font-weight:700;font-size:0.9375rem">{item.name}</div>
+					<div class="wrap" style="flex:1 1 auto">
+						<div class="wrap" style="font-weight:700;font-size:0.9375rem">{item.name}</div>
 						<div class="card-sub tnum">
 							{Math.round(item.g * item.kcalPerG)} kcal{item.aiG
 								? ` · 처음 계산 ${item.aiG}g`
@@ -108,15 +108,15 @@ const meal = $derived(store.activeDetailMeal());
 		{/if}
 		{#each meal.comments as comment (comment.id)}
 			<div class="comment-bubble {comment.isTrainer ? 'is-trainer' : ''}">
-				<div style="display:flex;justify-content:space-between;font-size:0.75rem">
-					<strong>{comment.author}</strong>
-					<span class="card-sub tnum">{comment.time}</span>
+				<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
+					<strong class="wrap">{comment.author}</strong>
+					<span class="card-sub tnum" style="flex-shrink:0">{comment.time}</span>
 				</div>
 				<p class="wrap" style="color:var(--ink-2)">{comment.body}</p>
 			</div>
 		{/each}
 		<form
-			style="display:flex;gap:8px"
+			style="display:flex;flex-wrap:wrap;gap:8px;min-width:0"
 			onsubmit={(event) => {
 				event.preventDefault();
 				store.addComment();
@@ -127,10 +127,11 @@ const meal = $derived(store.activeDetailMeal());
 				id="c-input"
 				type="text"
 				class="m-input"
+				style="flex:1 1 160px;width:0"
 				placeholder={store.role === 'trainer' ? '회원에게 피드백 남기기' : '트레이너에게 남길 말'}
 				bind:value={store.draft}
 			/>
-			<button type="submit" class="soft-cta">보내기</button>
+			<button type="submit" class="soft-cta" style="margin-left:auto">보내기</button>
 		</form>
 	</section>
 </div>
