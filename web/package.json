@@ -14,6 +14,8 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
+		"build:single": "vite build --mode single",
+		"build:prototype": "vite build --mode single && cp build/index.html ../prototype/index.html",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -25,6 +27,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
+		"@lucide/svelte": "^1.84.0",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
