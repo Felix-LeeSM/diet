@@ -24,3 +24,12 @@ There is no separate frontend server in production. In development,
   not decided yet; add design tokens to `web/src/routes/layout.css` once it is.
 - UI rules (accessible names, 360px overflow, 150% text size, overlay enter/exit
   animations) are in the repository-root `AGENTS.md`, "Development Principles".
+- Color UI principles for `web/src/routes/layout.css` tokens (`T1`~`T10`) and
+  components: apply 60-30-10 proportion (`--canvas`/`--card`/`--tile` neutrals
+  for chrome and containers, single `--accent`/`--heat-*` hue for focus and
+  sequential data), reserve `--error-*` and `--confirm-*` strictly for errors
+  and confirmation alerts, keep categorical/macro scales harmonized without
+  clashing primaries (`--macro-prot` uses the palette accent while
+  `--macro-carb`/`--macro-fat` step cleanly in palette-matched neutrals), and
+  enforce WCAG >= 4.5:1 text contrast, >= 3:1 non-text graphic contrast, and a
+  non-color cue (dot, dashed guide, or label) for status comparisons.
