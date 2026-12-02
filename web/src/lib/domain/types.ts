@@ -131,6 +131,8 @@ export interface MemberSummary {
 
 export interface AlertItem {
 	id: number;
+	role: AccountRole;
+	memberId?: string;
 	title: string;
 	body: string;
 	time: string;

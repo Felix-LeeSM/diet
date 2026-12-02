@@ -15,9 +15,11 @@ const firstTabLabel = $derived(
 
 {#if store.authView === 'app' && store.sel.nav === 'B1'}
 	<nav
-		class="m-tabbar"
+		class="m-tabbar {store.role === 'admin' ? 'is-admin' : ''}"
 		aria-label="주요 화면"
-		data-fb="하단 3탭바 (오늘 · 리포트 · 내 정보)"
+		data-fb={store.role === 'admin'
+			? '하단 2탭바 (운영 · 내 정보)'
+			: '하단 3탭바 (오늘 · 리포트 · 내 정보)'}
 	>
 		<button
 			type="button"
@@ -28,15 +30,17 @@ const firstTabLabel = $derived(
 			<Calendar size={20} strokeWidth={2} aria-hidden="true" />
 			<span>{firstTabLabel}</span>
 		</button>
-		<button
-			type="button"
-			class="m-tab"
-			aria-current={store.navTab === 'report' && store.subView === 'main' ? 'page' : undefined}
-			onclick={() => store.goTab('report')}
-		>
-			<BarChart3 size={20} strokeWidth={2} aria-hidden="true" />
-			<span>리포트</span>
-		</button>
+		{#if store.role !== 'admin'}
+			<button
+				type="button"
+				class="m-tab"
+				aria-current={store.navTab === 'report' && store.subView === 'main' ? 'page' : undefined}
+				onclick={() => store.goTab('report')}
+			>
+				<BarChart3 size={20} strokeWidth={2} aria-hidden="true" />
+				<span>리포트</span>
+			</button>
+		{/if}
 		<button
 			type="button"
 			class="m-tab"
@@ -60,14 +64,16 @@ const firstTabLabel = $derived(
 			>
 				<span>{firstTabLabel}</span>
 			</button>
-			<button
-				type="button"
-				class="dock-btn"
-				aria-current={store.navTab === 'report' && store.subView === 'main' ? 'page' : undefined}
-				onclick={() => store.goTab('report')}
-			>
-				리포트
-			</button>
+			{#if store.role !== 'admin'}
+				<button
+					type="button"
+					class="dock-btn"
+					aria-current={store.navTab === 'report' && store.subView === 'main' ? 'page' : undefined}
+					onclick={() => store.goTab('report')}
+				>
+					리포트
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="dock-btn"
@@ -88,6 +94,9 @@ const firstTabLabel = $derived(
 		border-top: 1px solid var(--hairline);
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.m-tabbar.is-admin {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.m-tab {
 		border: 0;

@@ -16,6 +16,7 @@ import {
 import {
 	createInitialBreakfastItems,
 	createInitialDayMeals,
+	INITIAL_ALERTS_ADMIN,
 	INITIAL_ALERTS_TRAINEE,
 	INITIAL_ALERTS_TRAINER,
 	STATIC_MEMBERS,
@@ -152,6 +153,8 @@ export class DietStore {
 	items = $state<MealItem[]>(createInitialBreakfastItems());
 	alertsTrainee = $state<AlertItem[]>(INITIAL_ALERTS_TRAINEE.map((a) => ({ ...a })));
 	alertsTrainer = $state<AlertItem[]>(INITIAL_ALERTS_TRAINER.map((a) => ({ ...a })));
+	alertsAdmin = $state<AlertItem[]>(INITIAL_ALERTS_ADMIN.map((a) => ({ ...a })));
+	alertsFilter = $state<'all' | AccountRole>('all');
 	members = $state<MemberSummary[]>(STATIC_MEMBERS.map((m) => ({ ...m })));
 
 	navMenuOpen = $state(false);
@@ -274,16 +277,17 @@ export class DietStore {
 			this.trainerViewingMember = false;
 			this.accountRoles = ['trainee'];
 		}
-		if (forceToday) {
+		if (forceToday || (this.role === 'admin' && this.navTab === 'report')) {
 			this.navTab = 'today';
 			this.subView = 'main';
 		}
+		this.alertsFilter = 'all';
 	}
 
 	setRole(role: AccountRole, keepTab: boolean): void {
 		this.role = role;
 		this.trainerViewingMember = false;
-		if (!keepTab) {
+		if (!keepTab || (role === 'admin' && this.navTab === 'report')) {
 			this.navTab = 'today';
 			this.subView = 'main';
 		}
@@ -484,13 +488,14 @@ export class DietStore {
 	}
 
 	goTab(tab: NavTab): void {
-		this.navTab = tab;
+		const nextTab: NavTab = this.role === 'admin' && tab === 'report' ? 'today' : tab;
+		this.navTab = nextTab;
 		this.subView = 'main';
 		this.navMenuOpen = false;
 		this.safariCollapsed = false;
 		this.scrollResetSignal += 1;
 		this.recordHistory();
-		if (tab === 'today') {
+		if (nextTab === 'today') {
 			this.triggerWeekScroll(this.weekIdx, false);
 		}
 	}
@@ -951,12 +956,43 @@ export class DietStore {
 		this.recordHistory();
 	}
 
-	currentAlerts(): AlertItem[] {
-		return this.role === 'trainer' ? this.alertsTrainer : this.alertsTrainee;
+	alertsForRole(role: AccountRole): AlertItem[] {
+		if (role === 'trainer') {
+			return this.alertsTrainer;
+		}
+		if (role === 'admin') {
+			return this.alertsAdmin;
+		}
+		return this.alertsTrainee;
 	}
 
-	unreadCount(): number {
-		return this.currentAlerts().filter((a) => !a.read).length;
+	orderedAccountRoles(): AccountRole[] {
+		const roles = this.accountRoles.length > 0 ? this.accountRoles : [this.role];
+		return [this.role, ...roles.filter((r) => r !== this.role)].filter(
+			(r, i, arr) => arr.indexOf(r) === i
+		);
+	}
+
+	accessibleAlerts(roleFilter: 'all' | AccountRole = 'all'): AlertItem[] {
+		if (roleFilter !== 'all') {
+			return this.accountRoles.includes(roleFilter) || roleFilter === this.role
+				? this.alertsForRole(roleFilter)
+				: [];
+		}
+		return this.orderedAccountRoles().flatMap((r) => this.alertsForRole(r));
+	}
+
+	currentAlerts(): AlertItem[] {
+		const filter =
+			this.alertsFilter !== 'all' && this.accountRoles.includes(this.alertsFilter)
+				? this.alertsFilter
+				: 'all';
+		return this.accessibleAlerts(filter);
+	}
+
+	unreadCount(role?: AccountRole): number {
+		const list = role ? this.alertsForRole(role) : this.accessibleAlerts('all');
+		return list.filter((a) => !a.read).length;
 	}
 
 	markAllRead(): void {
@@ -965,10 +1001,31 @@ export class DietStore {
 		}
 	}
 
+	private applyTrainerAlertTarget(memberId?: string, target?: AlertItem['target']): void {
+		const validMember = memberId ? this.members.find((m) => m.id === memberId) : undefined;
+		if (validMember) {
+			this.activeMember = validMember.id;
+		}
+		this.trainerViewingMember = target === 'detail' || Boolean(memberId);
+		this.sel = { ...this.sel, role: this.trainerViewingMember ? 'R3' : 'R2' };
+	}
+
 	openAlert(alert: AlertItem): void {
 		alert.read = true;
+		if (alert.role !== this.role && this.accountRoles.includes(alert.role)) {
+			this.role = alert.role;
+		}
 		if (this.role === 'trainer') {
-			this.trainerViewingMember = true;
+			this.applyTrainerAlertTarget(alert.memberId, alert.target);
+		} else {
+			this.trainerViewingMember = false;
+			this.sel = { ...this.sel, role: this.role === 'admin' ? 'R4' : 'R1' };
+			if (this.role === 'trainee' && alert.target === 'lunch') {
+				this.p1Focus = 'lunch';
+			}
+		}
+		if (alert.target === 'detail') {
+			this.detailMealKey = 'breakfast';
 		}
 		this.navTab = 'today';
 		this.subView = alert.target === 'detail' ? 'detail' : 'main';
@@ -1361,6 +1418,8 @@ export class DietStore {
 		this.oauth = { google: 'jihoon.park@gmail.com', kakao: '' };
 		this.alertsTrainee = INITIAL_ALERTS_TRAINEE.map((a) => ({ ...a }));
 		this.alertsTrainer = INITIAL_ALERTS_TRAINER.map((a) => ({ ...a }));
+		this.alertsAdmin = INITIAL_ALERTS_ADMIN.map((a) => ({ ...a }));
+		this.alertsFilter = 'all';
 		this.safariCollapsed = false;
 		this.safariLoading = false;
 		this.historyStack = [];

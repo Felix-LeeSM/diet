@@ -238,6 +238,28 @@ def check_320_150_screens_and_calendar_touch(browser, base_url: str) -> None:
     page.get_by_role("button", name="월간").click()
     page.wait_for_timeout(150)
     assert_no_horizontal_overflow(page, "Report D4 month 320px 150%")
+
+    # Admin mode hides Report tab across nav controls, and multi-role AlertsView fits 320px/150%
+    sw_open = page.get_by_role("button", name="시안 전환 패널 펼치기")
+    if sw_open.count() > 0:
+        sw_open.first.click()
+        page.wait_for_timeout(120)
+    page.locator("button:has-text('admin · 운영')").first.click()
+    page.wait_for_timeout(150)
+    sw_close = page.get_by_role("button", name="시안 전환 패널 접기")
+    if sw_close.count() > 0:
+        sw_close.first.click()
+        page.wait_for_timeout(120)
+    assert page.locator(".floating-dock button:has-text('리포트')").count() == 0, "Admin mode should hide 리포트 in B4 dock"
+    assert page.locator(".floating-dock button:has-text('운영')").count() == 1, "Admin mode should keep 운영 in B4 dock"
+
+    page.locator("button[aria-label^='알림함 열기']").click()
+    page.wait_for_timeout(150)
+    assert_no_horizontal_overflow(page, "Multi-role AlertsView 320px 150%")
+    assert page.locator(".alert-filter-btn").count() == 4, f"Expected 4 role filter chips in R4 alerts, got {page.locator('.alert-filter-btn').count()}"
+    page.get_by_role("button", name="김트레이너님의 댓글").click()
+    page.wait_for_timeout(150)
+    assert page.get_by_role("button", name="식사 관리").count() >= 1, "Tapping trainee alert should switch to trainee meal detail"
     page.close()
 
     # Check single-line Report headers/metrics at standard 390px viewport across D1~D4
