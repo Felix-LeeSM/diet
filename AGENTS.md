@@ -53,6 +53,11 @@ Flex first).
   a trainer.
 - Admin screens never show meal content. The operator can still read the
   database and bucket; say so plainly instead of implying secrecy.
+- Show only user-facing interface language and recovery actions (such as retry
+  or feedback submission) on trainee and trainer screens even when analysis
+  fails; reserve internal component names (`jev-1.14.0`, `Gemini`, `LLM`),
+  storage names (Postgres, `diet-photos`), and raw error codes (`E_*`) for the
+  admin screen and server logs.
 
 ## Required Reading
 
