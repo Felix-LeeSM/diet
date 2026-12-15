@@ -8,17 +8,28 @@ interface Props {
 let { store }: Props = $props();
 
 const fbTotal = $derived(store.devReports.length);
+
+// 시안 리뷰 도구라 톤(T1~T10)과 무관하게 같은 밝은 색을 쓴다
+const CHIP_BASE =
+	'inline-flex cursor-pointer items-center gap-1 rounded-lg border text-xs font-bold enabled:hover:border-[#166b5b] enabled:hover:bg-[#f1f7f5] enabled:hover:text-[#166b5b] disabled:cursor-default disabled:opacity-40';
+const CHIP_IDLE = 'border-[#e5e8eb] bg-[#ffffff] text-[#191f28]';
+const CHIP = `${CHIP_BASE} ${CHIP_IDLE} min-h-7.5 px-2 py-1`;
+const SECTION = 'grid gap-1.5 rounded-tile bg-[#f7f8fa] px-2 py-1.5';
+const LABEL = 'text-xs font-bold text-[#4e5968]';
+const ROW = 'flex flex-wrap gap-1.25';
 </script>
 
 <aside
-	class="test-dock {!store.testDockOpen ? 'is-collapsed' : ''}"
+	class="fixed bottom-4 left-4 z-[2147482900] grid max-h-[64vh] gap-2 border border-[#e5e8eb] bg-[#ffffff] text-xs text-[#191f28] shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.14)] max-[67.5rem]:static max-[67.5rem]:max-h-none {store.testDockOpen
+		? 'w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-panel px-3 py-2.5 max-[67.5rem]:w-[24.375rem] max-[67.5rem]:max-w-[calc(100vw-1.5rem)]'
+		: 'w-auto max-w-[calc(100vw-2rem)] overflow-visible rounded-full p-0 max-[67.5rem]:ml-3 max-[67.5rem]:max-w-[calc(100vw-1.5rem)] max-[67.5rem]:self-start'}"
 	role="region"
 	aria-label="일시 테스트 도구"
 >
 	{#if !store.testDockOpen}
 		<button
 			type="button"
-			class="test-dock-pill"
+			class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold whitespace-nowrap text-[#191f28]"
 			aria-label="일시 테스트 패널 펼치기"
 			onclick={() => {
 				store.testDockOpen = true;
@@ -31,17 +42,16 @@ const fbTotal = $derived(store.devReports.length);
 			{/if}
 		</button>
 	{:else}
-		<div style="display:grid;gap:8px">
-			<div class="test-dock-head">
-				<strong style="font-size:0.8125rem">일시 테스트 · 리뷰</strong>
-				<div style="display:flex;align-items:center;gap:6px">
-					<span class="tnum" style="color:#616c79">
+		<div class="grid gap-2">
+			<div class="flex items-center justify-between gap-2">
+				<strong class="text-caption">일시 테스트 · 리뷰</strong>
+				<div class="flex items-center gap-1.5">
+					<span class="tnum text-[#616c79]">
 						{store.sel.role} · {store.sel.combo} · {store.sel.safari} · {store.sel.nav}
 					</span>
 					<button
 						type="button"
-						class="test-chip-btn"
-						style="min-height:26px;padding:0 8px"
+						class="{CHIP_BASE} {CHIP_IDLE} min-h-6.5 px-2"
 						aria-label="일시 테스트 패널 접기"
 						onclick={() => {
 							store.testDockOpen = false;
@@ -52,62 +62,62 @@ const fbTotal = $derived(store.devReports.length);
 				</div>
 			</div>
 
-			<div class="test-dock-section">
-				<span class="test-dock-lbl">알림 팝업 일시 테스트</span>
-				<div class="test-btn-row">
-					<button type="button" class="test-chip-btn" onclick={() => store.triggerToast(0)}>
-						새 댓글
-					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.triggerToast(1)}>
+			<div class={SECTION}>
+				<span class={LABEL}>알림 팝업 일시 테스트</span>
+				<div class={ROW}>
+					<button type="button" class={CHIP} onclick={() => store.triggerToast(0)}>새 댓글</button>
+					<button type="button" class={CHIP} onclick={() => store.triggerToast(1)}>
 						분석 완료
 					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.triggerToast(2)}>
+					<button type="button" class={CHIP} onclick={() => store.triggerToast(2)}>
 						음식 확인
 					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.triggerToast(3)}>
+					<button type="button" class={CHIP} onclick={() => store.triggerToast(3)}>
 						분석 실패
 					</button>
 				</div>
 			</div>
 
-			<div class="test-dock-section">
-				<span class="test-dock-lbl">진행 상태 일시 트리거</span>
-				<div class="test-btn-row">
+			<div class={SECTION}>
+				<span class={LABEL}>진행 상태 일시 트리거</span>
+				<div class={ROW}>
 					<button
 						type="button"
-						class="test-chip-btn"
+						class={CHIP}
 						disabled={!store.hasQueuedToday() || store.authView !== 'app'}
 						onclick={() => store.finishAllQueuedToday()}
 					>
 						대기 식사 → 완료
 					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.resetAllState()}>
+					<button type="button" class={CHIP} onclick={() => store.resetAllState()}>
 						↺ 상태 초기화
 					</button>
 				</div>
 			</div>
 
-			<div class="test-dock-section">
-				<span class="test-dock-lbl">로그인·초대 일시 테스트</span>
-				<div class="test-btn-row">
-					<button type="button" class="test-chip-btn" onclick={() => store.testUnlinkedSocial()}>
+			<div class={SECTION}>
+				<span class={LABEL}>로그인·초대 일시 테스트</span>
+				<div class={ROW}>
+					<button type="button" class={CHIP} onclick={() => store.testUnlinkedSocial()}>
 						미연결 수단 거부
 					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.testExpiredInvite()}>
+					<button type="button" class={CHIP} onclick={() => store.testExpiredInvite()}>
 						만료 초대 링크
 					</button>
-					<button type="button" class="test-chip-btn" onclick={() => store.testExistingInvite()}>
+					<button type="button" class={CHIP} onclick={() => store.testExistingInvite()}>
 						기존 계정 초대 수락
 					</button>
 				</div>
 			</div>
 
-			<div class="test-dock-section">
-				<span class="test-dock-lbl">시안 리뷰</span>
-				<div class="test-btn-row">
+			<div class={SECTION}>
+				<span class={LABEL}>시안 리뷰</span>
+				<div class={ROW}>
 					<button
 						type="button"
-						class="test-chip-btn {store.fbMode ? 'is-active' : ''}"
+						class="{CHIP_BASE} min-h-7.5 px-2 py-1 {store.fbMode
+							? 'border-[#166b5b] bg-[#166b5b] text-[#ffffff]'
+							: CHIP_IDLE}"
 						aria-pressed={store.fbMode}
 						onclick={() => {
 							store.fbMode = !store.fbMode;
@@ -117,14 +127,17 @@ const fbTotal = $derived(store.devReports.length);
 					</button>
 					<button
 						type="button"
-						class="test-chip-btn"
+						class={CHIP}
 						onclick={() => {
 							store.devHistoryOpen = true;
 						}}
 					>
 						<span>보낸 피드백</span>
 						{#if fbTotal > 0}
-							<span class="fb-count-pill tnum">{fbTotal}</span>
+							<span
+								class="tnum inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#166b5b] px-1 text-xs font-bold text-[#ffffff]"
+								>{fbTotal}</span
+							>
 						{/if}
 					</button>
 				</div>
@@ -132,123 +145,3 @@ const fbTotal = $derived(store.devReports.length);
 		</div>
 	{/if}
 </aside>
-
-<style>
-	.test-dock {
-		position: fixed;
-		left: 16px;
-		bottom: 16px;
-		z-index: 2147482900;
-		width: 288px;
-		max-width: calc(100vw - 32px);
-		max-height: 64vh;
-		overflow-y: auto;
-		background: #ffffff;
-		color: #191f28;
-		border: 1px solid #e5e8eb;
-		border-radius: 14px;
-		padding: 10px 12px;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-		display: grid;
-		gap: 8px;
-		font-size: 0.75rem;
-	}
-	.test-dock.is-collapsed {
-		width: auto;
-		padding: 0;
-		border-radius: 999px;
-		overflow: visible;
-	}
-	.test-dock-pill {
-		height: 36px;
-		padding: 0 14px;
-		border: 0;
-		border-radius: 999px;
-		background: transparent;
-		color: #191f28;
-		font-size: 0.75rem;
-		font-weight: 700;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		white-space: nowrap;
-	}
-	.test-dock-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-	.test-dock-section {
-		padding: 6px 8px;
-		border-radius: 10px;
-		background: #f7f8fa;
-		display: grid;
-		gap: 6px;
-	}
-	.test-dock-lbl {
-		font-weight: 700;
-		color: #4e5968;
-		font-size: 0.75rem;
-	}
-	.test-btn-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 5px;
-	}
-	.test-chip-btn {
-		min-height: 30px;
-		padding: 4px 8px;
-		border: 1px solid #e5e8eb;
-		border-radius: 8px;
-		background: #ffffff;
-		color: #191f28;
-		font-size: 0.75rem;
-		font-weight: 700;
-		cursor: pointer;
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-	}
-	.test-chip-btn:hover:not(:disabled) {
-		background: #f1f7f5;
-		border-color: #166b5b;
-		color: #166b5b;
-	}
-	.test-chip-btn:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-	.test-chip-btn.is-active {
-		background: #166b5b;
-		border-color: #166b5b;
-		color: #ffffff;
-	}
-	.fb-count-pill {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 18px;
-		height: 18px;
-		padding: 0 4px;
-		border-radius: 999px;
-		background: #166b5b;
-		color: #ffffff;
-		font-size: 0.75rem;
-		font-weight: 700;
-	}
-	@media (max-width: 1080px) {
-		.test-dock {
-			position: static;
-			width: 390px;
-			max-width: calc(100vw - 24px);
-			max-height: none;
-		}
-		.test-dock.is-collapsed {
-			width: auto;
-			align-self: flex-start;
-			margin-left: 12px;
-		}
-	}
-</style>

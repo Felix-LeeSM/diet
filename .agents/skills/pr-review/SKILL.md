@@ -31,7 +31,7 @@ Check these in order:
 
 1. Scope: PR matches the linked issue and milestone.
 2. Metadata: type, area, and risk labels match changed paths
-   (`docs/architecture/agent-workflow.md`, "Labels").
+   (`docs/architecture/agent-workflow.md#labels`).
 3. Size: PR is small enough for accurate review, or the size exception is clear.
 4. Privacy: no user names, login IDs, meal descriptions, comments, photo keys,
    or credentials reach logs, metrics, error messages, or the repository.
@@ -44,7 +44,9 @@ Check these in order:
 8. Plan and docs: `docs/plans/diet-mvp.md` or the owning doc changes with
    behavior.
 9. Tests: local and GitHub checks match the risk and affected areas; new rules
-   have a test that fails without the change.
+   have a test that fails without the change. Against
+   `docs/architecture/testing.md#contract-only`, flag a test that would fail
+   on a contract-preserving refactor or pass on a contract break.
 10. Regression risk: missing tests, unsafe defaults, or operational ambiguity.
 
 ## Output
@@ -58,7 +60,7 @@ Decision: approve | changes-requested
 Head: <exact PR head SHA reviewed>
 
 Findings:
-- severity: file:line - concrete issue
+- severity: path#symbol - concrete issue
 
 Metadata:
 - issue:

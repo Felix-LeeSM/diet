@@ -10,6 +10,24 @@ interface Props {
 let { store }: Props = $props();
 let railEl: HTMLDivElement | undefined = $state();
 
+const DOT_CLASS: Record<'' | 'is-warn' | 'is-off', string> = {
+	'': 'bg-accent',
+	'is-warn': 'bg-macro-fat',
+	'is-off': 'border border-ink-3 opacity-35'
+};
+const PILL =
+	'relative inline-flex h-6 cursor-pointer items-center justify-center gap-1 rounded-full px-2.5 text-xs font-bold whitespace-nowrap after:absolute after:-inset-x-1 after:-inset-y-2.5';
+const NAV_BTN =
+	'week-nav-btn relative inline-flex h-7 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold whitespace-nowrap text-ink-2 after:absolute after:inset-x-0 after:-inset-y-2 @max-[18.75rem]:min-w-8 @max-[18.75rem]:after:-inset-x-1.5 enabled:hover:bg-tile enabled:hover:text-ink-1 disabled:cursor-default disabled:opacity-32';
+
+const monthLabel = $derived(store.selectedWeekMonthLabel());
+const compactMonthLabel = $derived(
+	monthLabel.replace(
+		/^(\d{4})년 (\d{1,2})월$/,
+		(_, y: string, m: string) => `${y}.${m.padStart(2, '0')}`
+	)
+);
+
 const visible = $derived(
 	store.authView === 'app' &&
 		store.subView === 'main' &&
@@ -73,67 +91,72 @@ function handleRailScroll(event: Event): void {
 </script>
 
 {#if visible}
-	<div class="week-box" data-fb="주간/스크롤 날짜 탐색 바">
-		<div class="week-pager">
-			<button
-				type="button"
-				class="week-nav-btn"
-				aria-label="이전 주"
-				onclick={() => store.shiftWeek(-1)}
-			>
+	<div class="@container min-w-0 shrink-0 border-b border-hairline bg-card" data-fb="주간/스크롤 날짜 탐색 바">
+		<div class="flex min-h-8 items-center justify-between gap-1 px-3 @max-[18.75rem]:px-1">
+			<button type="button" class={NAV_BTN} aria-label="이전 주" onclick={() => store.shiftWeek(-1)}>
 				<ChevronLeft size={14} strokeWidth={2.4} aria-hidden="true" />
-				<span>이전 주</span>
+				<span class="@max-[18.75rem]:sr-only">이전 주</span>
 			</button>
-			<div class="week-label-row">
+			<div class="inline-flex min-w-0 items-center gap-1.5">
 				<button
 					type="button"
-					class="week-month-pill tnum"
-					aria-label="전체 달력 열기"
+					class="{PILL} tnum bg-tile text-ink-1"
+					aria-label="{monthLabel} 전체 달력 열기"
 					onclick={() => store.openCalendarSheet()}
 				>
-					<span>{store.selectedWeekMonthLabel()}</span>
+					<span class="@max-[20rem]:hidden">{monthLabel}</span>
+					<span class="hidden @max-[20rem]:inline">{compactMonthLabel}</span>
 					<Calendar size={12} strokeWidth={2.2} aria-hidden="true" />
 				</button>
 				{#if store.selectedDay !== 'd17' || !store.isAtCurrentWeek()}
-					<button type="button" class="week-today-pill" onclick={() => store.jumpToToday()}>
+					<button
+						type="button"
+						class="{PILL} bg-accent-soft text-accent"
+						onclick={() => store.jumpToToday()}
+					>
 						오늘
 					</button>
 				{/if}
 			</div>
 			<button
 				type="button"
-				class="week-nav-btn"
+				class={NAV_BTN}
 				aria-label="다음 주"
 				disabled={!store.canShiftNextWeek()}
 				onclick={() => store.shiftWeek(1)}
 			>
-				<span>다음 주</span>
+				<span class="@max-[18.75rem]:sr-only">다음 주</span>
 				<ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
 			</button>
 		</div>
 
 		<div
 			bind:this={railEl}
-			class="week-scroll-rail"
+			class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 			role="group"
 			aria-label="날짜 선택 (좌우 스와이프)"
 			onscroll={handleRailScroll}
 		>
 			{#each store.weeks as wk (wk.id)}
-				<div class="week-page">
+				<div
+					class="grid w-full shrink-0 basis-full snap-start grid-cols-7 gap-1 px-2 pb-2 max-[21.5625rem]:gap-0 max-[21.5625rem]:px-1"
+				>
 					{#each wk.days as d (d.id)}
 						<button
 							type="button"
-							class="day-btn tnum"
+							class="group tnum flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-0.5 text-ink-2 enabled:hover:bg-tile disabled:cursor-default disabled:opacity-30"
 							aria-pressed={store.selectedDay === d.id}
 							aria-label={d.label}
 							disabled={d.future}
 							onclick={() => store.selectDay(d.id, wk.idx)}
 						>
-							<span class="day-w">{d.w}</span>
-							<span class="day-n">{d.n}</span>
+							<span class="text-xs text-ink-3">{d.w}</span>
 							<span
-								class="day-dot {d.future ? 'is-off' : store.dayDotClassForId(d.id)}"
+								class="inline-flex size-6.5 items-center justify-center rounded-full text-caption font-bold text-ink-1 group-aria-pressed:bg-day-active-bg group-aria-pressed:text-day-active-fg"
+								>{d.n}</span
+							>
+							<span
+								class="size-1.25 rounded-full {DOT_CLASS[d.future ? 'is-off' : store.dayDotClassForId(d.id)]}"
 								aria-hidden="true"
 							></span>
 						</button>
@@ -143,165 +166,3 @@ function handleRailScroll(event: Event): void {
 		</div>
 	</div>
 {/if}
-
-<style>
-	.week-box {
-		flex-shrink: 0;
-		background: var(--card);
-		border-bottom: 1px solid var(--hairline);
-		min-width: 0;
-	}
-	.week-pager {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 4px;
-		padding: 0 12px;
-		min-height: 32px;
-	}
-	.week-nav-btn {
-		position: relative;
-		min-width: 44px;
-		height: 28px;
-		padding: 0 8px;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--ink-2);
-		font-size: 0.75rem;
-		font-weight: 700;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		cursor: pointer;
-	}
-	.week-nav-btn::after {
-		content: "";
-		position: absolute;
-		inset: -8px 0;
-	}
-	.week-nav-btn:hover:not(:disabled) {
-		background: var(--tile);
-		color: var(--ink-1);
-	}
-	.week-nav-btn:disabled {
-		opacity: 0.32;
-		cursor: default;
-	}
-	.week-label-row {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-width: 0;
-	}
-	.week-today-pill,
-	.week-month-pill {
-		position: relative;
-		height: 24px;
-		padding: 0 10px;
-		border: 0;
-		border-radius: 999px;
-		font-size: 0.75rem;
-		font-weight: 700;
-		cursor: pointer;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		white-space: nowrap;
-	}
-	.week-today-pill {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-	.week-month-pill {
-		background: var(--tile);
-		color: var(--ink-1);
-	}
-	.week-today-pill::after,
-	.week-month-pill::after {
-		content: "";
-		position: absolute;
-		inset: -10px -4px;
-	}
-	.week-scroll-rail {
-		display: flex;
-		overflow-x: auto;
-		scroll-snap-type: x mandatory;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-	}
-	.week-scroll-rail::-webkit-scrollbar {
-		display: none;
-	}
-	.week-page {
-		flex: 0 0 100%;
-		width: 100%;
-		scroll-snap-align: start;
-		padding: 0 8px 8px;
-		display: grid;
-		grid-template-columns: repeat(7, minmax(0, 1fr));
-		gap: 4px;
-	}
-	@media (max-width: 345px) {
-		.week-page {
-			padding: 0 4px 8px;
-			gap: 0;
-		}
-	}
-	.day-btn {
-		min-height: 44px;
-		padding: 2px 0;
-		border: 0;
-		border-radius: 12px;
-		background: transparent;
-		color: var(--ink-2);
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 2px;
-		cursor: pointer;
-	}
-	.day-btn:hover:not(:disabled) {
-		background: var(--tile);
-	}
-	.day-btn:disabled {
-		opacity: 0.3;
-		cursor: default;
-	}
-	.day-w {
-		font-size: 0.75rem;
-		color: var(--ink-3);
-	}
-	.day-n {
-		width: 26px;
-		height: 26px;
-		border-radius: 999px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.8125rem;
-		font-weight: 700;
-		color: var(--ink-1);
-	}
-	.day-btn[aria-pressed="true"] .day-n {
-		background: var(--day-active-bg);
-		color: var(--day-active-fg);
-	}
-	.day-dot {
-		width: 5px;
-		height: 5px;
-		border-radius: 50%;
-		background: var(--accent);
-	}
-	.day-dot.is-warn {
-		background: var(--macro-fat);
-	}
-	.day-dot.is-off {
-		background: transparent;
-		border: 1px solid var(--ink-3);
-		opacity: 0.35;
-	}
-</style>

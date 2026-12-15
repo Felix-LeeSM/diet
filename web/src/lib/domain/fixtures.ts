@@ -1,16 +1,21 @@
 import cafeLunchImg from '#lib/assets/cafe-lunch.jpg';
 import dinnerSaladImg from '#lib/assets/dinner-salad.jpg';
 import salmonBowlImg from '#lib/assets/salmon-bowl.jpg';
-import { diffDaysIso, parseIsoParts, TODAY_ISO } from './dates';
+import { addDaysIso, diffDaysIso, isoWeekdayIdx, parseIsoParts, TODAY_ISO } from './dates';
 import type {
 	AlertItem,
 	Comment,
+	FoodTag,
 	Meal,
 	MealItem,
+	MealPlace,
 	MealSlot,
 	MealStatus,
 	MemberReportDataset,
 	MemberSummary,
+	PlaceGuess,
+	ReportPoint,
+	TaggedMeal,
 	ToastSample
 } from './types';
 
@@ -30,13 +35,16 @@ export function makeMeals(
 			time: '08:30',
 			status: bSt,
 			title: '연어 포케 현미볼',
-			img: salmonBowlImg,
+			photos: [salmonBowlImg],
 			kcal: 620,
 			carb: 54,
 			protein: 38,
 			fat: 22,
-			score: 3,
-			tags: '한식 · 채소',
+			foodTags: ['밥', '생선/해산물', '채소/나물'],
+			placeUser: null,
+			placeGuess: '포장',
+			alcoholUser: null,
+			alcoholGuess: false,
 			comments: (commentSet.breakfast ?? []).map((c) => ({ ...c }))
 		},
 		{
@@ -45,13 +53,16 @@ export function makeMeals(
 			time: '12:40',
 			status: lSt,
 			title: '치킨 샌드위치 세트',
-			img: cafeLunchImg,
+			photos: [cafeLunchImg],
 			kcal: 540,
 			carb: 52,
 			protein: 30,
 			fat: 18,
-			score: 3,
-			tags: '외식 · 카페식',
+			foodTags: ['빵', '고기', '튀김'],
+			placeUser: null,
+			placeGuess: '외식',
+			alcoholUser: null,
+			alcoholGuess: false,
 			comments: (commentSet.lunch ?? []).map((c) => ({ ...c }))
 		},
 		{
@@ -60,13 +71,16 @@ export function makeMeals(
 			time: '19:15',
 			status: dSt,
 			title: '닭가슴살 샐러드',
-			img: dinnerSaladImg,
+			photos: [dinnerSaladImg],
 			kcal: 490,
 			carb: 28,
 			protein: 46,
 			fat: 19,
-			score: 4,
-			tags: '한식 · 고단백',
+			foodTags: ['샐러드', '고기'],
+			placeUser: '집밥',
+			placeGuess: '집밥',
+			alcoholUser: null,
+			alcoholGuess: false,
 			comments: (commentSet.dinner ?? []).map((c) => ({ ...c }))
 		},
 		{
@@ -75,13 +89,16 @@ export function makeMeals(
 			time: '15:30',
 			status: sSt,
 			title: '그릭요거트 · 아몬드',
-			img: '',
+			photos: [],
 			kcal: 210,
 			carb: 14,
 			protein: 16,
 			fat: 10,
-			score: 3,
-			tags: '고단백',
+			foodTags: ['유제품'],
+			placeUser: null,
+			placeGuess: '모름',
+			alcoholUser: null,
+			alcoholGuess: false,
 			comments: (commentSet.snack ?? []).map((c) => ({ ...c }))
 		}
 	];
@@ -356,11 +373,31 @@ export function createInitialDayMeals(): Record<string, Meal[]> {
 	};
 }
 
+function aiItem(
+	id: string,
+	name: string,
+	g: number,
+	perG: { kcal: number; carb: number; prot: number; fat: number }
+): MealItem {
+	return {
+		id,
+		name,
+		g,
+		aiG: g,
+		kcalPerG: perG.kcal,
+		carbPerG: perG.carb,
+		protPerG: perG.prot,
+		fatPerG: perG.fat,
+		kcalEdited: false,
+		pending: false
+	};
+}
+
 export function createInitialBreakfastItems(): MealItem[] {
 	return [
-		{ id: 'salmon', name: '연어 구이', g: 150, aiG: 150, kcalPerG: 2.08, protPerG: 0.2 },
-		{ id: 'rice', name: '현미잡곡밥', g: 160, aiG: 160, kcalPerG: 1.45, protPerG: 0.03 },
-		{ id: 'veg', name: '아보카도·브로콜리', g: 100, aiG: 100, kcalPerG: 0.76, protPerG: 0.032 }
+		aiItem('salmon', '연어 구이', 150, { kcal: 2.08, carb: 0, prot: 0.2, fat: 0.13 }),
+		aiItem('rice', '현미잡곡밥', 160, { kcal: 1.45, carb: 0.32, prot: 0.03, fat: 0.006 }),
+		aiItem('veg', '아보카도·브로콜리', 100, { kcal: 0.76, carb: 0.03, prot: 0.032, fat: 0.015 })
 	];
 }
 
@@ -387,7 +424,7 @@ export const INITIAL_ALERTS_TRAINEE: AlertItem[] = [
 		id: 3,
 		role: 'trainee',
 		title: '어제 저녁 분석 완료',
-		body: '680 kcal · 점수 3/4로 기록됐습니다.',
+		body: '680 kcal로 기록됐습니다.',
 		time: '어제',
 		read: true,
 		target: 'today'
@@ -460,16 +497,161 @@ export const TOAST_SAMPLES: ToastSample[] = [
 	}
 ];
 
-export const REPORT_SERIES: Record<string, MemberReportDataset> = {
+export const REPORT_PERIOD_START = { week: '2026-11-26', month: '2026-11-10' } as const;
+
+interface TagOverrides {
+	placeUser?: MealPlace;
+	alcoholGuess?: boolean;
+	alcoholUser?: boolean;
+}
+
+function tagged(
+	iso: string,
+	slot: MealSlot,
+	kcal: number,
+	protein: number,
+	foodTags: FoodTag[],
+	placeGuess: PlaceGuess,
+	overrides: TagOverrides = {}
+): TaggedMeal {
+	return {
+		iso,
+		slot,
+		kcal,
+		protein,
+		foodTags,
+		placeGuess,
+		placeUser: overrides.placeUser ?? null,
+		alcoholGuess: overrides.alcoholGuess ?? false,
+		alcoholUser: overrides.alcoholUser ?? null
+	};
+}
+
+// 월간 시안용: 최근 7일 사진 끼니를 같은 요일로 앞선 3주에 복제하고 4끼 중 1끼를 비워 주별 차이를 만든다
+function withEarlierWeeks(week: TaggedMeal[]): TaggedMeal[] {
+	const earlier = [3, 2, 1].flatMap((weeksBack) =>
+		week
+			.filter((_, idx) => (idx + weeksBack) % 4 !== 0)
+			.map((meal) => ({ ...meal, iso: addDaysIso(meal.iso, -7 * weeksBack) }))
+			.filter((meal) => meal.iso >= REPORT_PERIOD_START.month)
+	);
+	return [...earlier, ...week];
+}
+
+const WEEKDAY_SHORT = ['월', '화', '수', '목', '금', '토', '일'];
+
+// 월간 일별 기록: 최근 7일 일별 값을 같은 요일로 앞선 3주에 복제하고 열량을 ±8% 안에서 규칙적으로 흔든다
+function withEarlierDays(week: ReportPoint[]): ReportPoint[] {
+	const earlier = [3, 2, 1].flatMap((weeksBack) =>
+		week
+			.map((point, idx) => {
+				if (!point.iso) {
+					throw new Error(`week point ${point.id} has no iso`);
+				}
+				const iso = addDaysIso(point.iso, -7 * weeksBack);
+				const [, m, d] = parseIsoParts(iso);
+				const weekday = WEEKDAY_SHORT[isoWeekdayIdx(iso)] ?? '';
+				const factor = 1 + (((idx + weeksBack * 2) % 5) - 2) * 0.04;
+				const scale = (v: number): number => Math.round(v * factor);
+				return {
+					...point,
+					id: `day-${iso}`,
+					iso,
+					shortLabel: weekday,
+					fullLabel: `${m}월 ${d}일 (${weekday})`,
+					kcal: Math.round((point.kcal * factor) / 10) * 10,
+					carb: scale(point.carb),
+					protein: scale(point.protein),
+					fat: scale(point.fat),
+					slots: point.slots.map((slot) => (slot === 'none' ? 'none' : 'logged'))
+				} satisfies ReportPoint;
+			})
+			.filter((point) => (point.iso ?? '') >= REPORT_PERIOD_START.month)
+	);
+	return [...earlier, ...week];
+}
+
+// 박지훈: 평일 점심 포장(김밥·샌드위치·국밥), 주말 외식 고기구이와 음주, 집에서 라면(면/떡·국물/찌개·인스턴트)
+const PJH_WEEK_MEALS: TaggedMeal[] = [
+	tagged('2026-11-26', 'lunch', 620, 28, ['빵', '가공육'], '포장', { placeUser: '포장' }),
+	tagged('2026-11-26', 'dinner', 640, 38, ['밥', '국물/찌개', '채소/나물'], '집밥'),
+	tagged('2026-11-27', 'breakfast', 480, 26, ['빵', '유제품'], '집밥', { placeUser: '집밥' }),
+	tagged('2026-11-27', 'lunch', 820, 22, ['밥', '가공육', '달걀/두부'], '포장'),
+	tagged('2026-11-27', 'dinner', 690, 36, ['고기', '밥', '채소/나물'], '외식'),
+	tagged('2026-11-28', 'lunch', 610, 30, ['면/떡', '국물/찌개'], '포장'),
+	tagged('2026-11-28', 'snack', 380, 6, ['튀김'], '모름', {
+		alcoholGuess: true,
+		alcoholUser: true
+	}),
+	tagged('2026-11-29', 'breakfast', 450, 24, ['과일', '유제품'], '모름'),
+	tagged('2026-11-29', 'lunch', 960, 18, ['면/떡', '국물/찌개', '인스턴트', '달걀/두부'], '집밥', {
+		placeUser: '집밥'
+	}),
+	tagged('2026-11-29', 'dinner', 620, 34, ['고기', '밥', '채소/나물'], '외식', {
+		alcoholGuess: true
+	}),
+	tagged('2026-11-30', 'lunch', 640, 30, ['밥', '가공육', '달걀/두부'], '포장', {
+		placeUser: '포장'
+	}),
+	tagged('2026-11-30', 'dinner', 660, 40, ['밥', '국물/찌개', '달걀/두부'], '집밥'),
+	tagged('2026-12-01', 'lunch', 860, 20, ['밥', '국물/찌개', '고기'], '배달'),
+	tagged('2026-12-01', 'dinner', 600, 36, ['면/떡', '국물/찌개', '인스턴트'], '집밥'),
+	tagged('2026-12-01', 'snack', 220, 12, ['단 음료'], '모름'),
+	tagged('2026-12-02', 'breakfast', 470, 26, ['밥', '생선/해산물', '채소/나물'], '모름', {
+		placeUser: '집밥'
+	})
+];
+
+// 이서준: 집밥 위주, 평일 점심 포장, 토요일 저녁 외식 파스타와 음주 1회
+const LSJ_WEEK_MEALS: TaggedMeal[] = [
+	tagged('2026-11-26', 'breakfast', 420, 28, ['밥', '국물/찌개', '달걀/두부'], '집밥'),
+	tagged('2026-11-26', 'lunch', 680, 30, ['밥', '고기', '채소/나물'], '포장', {
+		placeUser: '포장'
+	}),
+	tagged('2026-11-26', 'dinner', 560, 38, ['밥', '국물/찌개', '달걀/두부'], '집밥'),
+	tagged('2026-11-26', 'snack', 180, 24, [], '모름'),
+	tagged('2026-11-27', 'lunch', 640, 28, ['빵', '달걀/두부'], '포장'),
+	tagged('2026-11-27', 'dinner', 600, 34, ['밥', '국물/찌개', '생선/해산물'], '집밥', {
+		placeUser: '집밥'
+	}),
+	tagged('2026-11-28', 'breakfast', 520, 26, ['빵', '유제품'], '집밥'),
+	tagged('2026-11-28', 'lunch', 590, 32, ['밥', '채소/나물', '달걀/두부'], '외식'),
+	tagged('2026-11-28', 'dinner', 880, 30, ['면/떡', '유제품'], '외식', { alcoholGuess: true }),
+	tagged('2026-11-29', 'breakfast', 460, 24, ['빵', '과일'], '집밥'),
+	tagged('2026-11-29', 'lunch', 650, 24, ['밥', '가공육', '달걀/두부'], '포장'),
+	tagged('2026-11-29', 'dinner', 620, 36, ['밥', '국물/찌개', '고기'], '집밥'),
+	tagged('2026-11-30', 'lunch', 700, 26, ['밥', '고기'], '포장'),
+	tagged('2026-11-30', 'dinner', 570, 40, ['밥', '국물/찌개', '채소/나물'], '집밥'),
+	tagged('2026-11-30', 'snack', 200, 22, ['과일'], '집밥'),
+	tagged('2026-12-01', 'breakfast', 430, 30, ['밥', '국물/찌개'], '집밥'),
+	tagged('2026-12-01', 'lunch', 660, 30, ['밥', '가공육'], '포장', { placeUser: '포장' }),
+	tagged('2026-12-01', 'dinner', 740, 32, ['고기', '밥', '채소/나물'], '외식'),
+	tagged('2026-12-02', 'breakfast', 400, 26, ['샐러드', '달걀/두부'], '집밥'),
+	tagged('2026-12-02', 'lunch', 690, 28, ['밥', '고기'], '포장'),
+	tagged('2026-12-02', 'dinner', 580, 38, ['밥', '국물/찌개', '달걀/두부'], '집밥'),
+	tagged('2026-12-02', 'snack', 190, 20, ['단 음료'], '모름')
+];
+
+// 최민아: 배달 위주(떡볶이·치킨), 금요일 저녁 치킨과 음주
+const CMA_WEEK_MEALS: TaggedMeal[] = [
+	tagged('2026-11-26', 'lunch', 680, 22, ['밥', '가공육'], '포장'),
+	tagged('2026-11-26', 'snack', 410, 8, ['면/떡', '가공육'], '배달', { placeUser: '배달' }),
+	tagged('2026-11-27', 'lunch', 760, 20, ['빵', '고기', '패스트푸드', '튀김'], '포장'),
+	tagged('2026-11-27', 'dinner', 920, 18, ['고기', '튀김', '패스트푸드'], '배달', {
+		alcoholGuess: true,
+		alcoholUser: true
+	}),
+	tagged('2026-11-29', 'lunch', 860, 16, ['면/떡', '가공육', '튀김'], '배달'),
+	tagged('2026-11-30', 'lunch', 700, 24, ['밥', '가공육', '달걀/두부'], '포장'),
+	tagged('2026-11-30', 'dinner', 560, 32, ['밥', '국물/찌개', '채소/나물'], '집밥'),
+	tagged('2026-12-01', 'breakfast', 280, 14, ['빵', '단 음료'], '모름'),
+	tagged('2026-12-01', 'lunch', 540, 28, ['밥', '채소/나물', '달걀/두부'], '외식')
+];
+
+const REPORT_SERIES_BASE: Record<string, Omit<MemberReportDataset, 'days'>> = {
 	pjh: {
-		photoAnalyzedCount: 16,
 		textOnlyCount: 4,
-		tagStats: [
-			{ label: '채소', count: 11, avgScore: 3.6, kind: 'ok' },
-			{ label: '한식', count: 9, avgScore: 3.4, kind: 'ok' },
-			{ label: '간편식', count: 5, avgScore: 2.5, kind: 'neutral' },
-			{ label: '가공식품', count: 2, avgScore: 1.7, kind: 'warn' }
-		],
+		taggedMeals: withEarlierWeeks(PJH_WEEK_MEALS),
 		week: [
 			{
 				id: 'w-1126',
@@ -480,7 +662,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 215,
 				protein: 132,
 				fat: 58,
-				score: 3.3,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -492,7 +673,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 248,
 				protein: 116,
 				fat: 82,
-				score: 2.4,
 				slots: ['logged', 'logged', 'logged', 'warn']
 			},
 			{
@@ -504,7 +684,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 192,
 				protein: 124,
 				fat: 54,
-				score: 3.1,
 				slots: ['logged', 'logged', 'none', 'logged']
 			},
 			{
@@ -516,7 +695,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 204,
 				protein: 134,
 				fat: 55,
-				score: 3.4,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -528,7 +706,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 210,
 				protein: 138,
 				fat: 60,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -540,7 +717,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 222,
 				protein: 136,
 				fat: 62,
-				score: 3.2,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -552,7 +728,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 138,
 				protein: 96,
 				fat: 42,
-				score: 3.4,
 				slots: ['logged', 'warn', 'err', 'none']
 			}
 		],
@@ -565,7 +740,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 238,
 				protein: 118,
 				fat: 72,
-				score: 2.8,
 				slots: ['logged', 'logged', 'logged', 'warn']
 			},
 			{
@@ -576,7 +750,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 214,
 				protein: 128,
 				fat: 62,
-				score: 3.1,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -587,7 +760,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 202,
 				protein: 134,
 				fat: 57,
-				score: 3.4,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -598,19 +770,13 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 190,
 				protein: 123,
 				fat: 55,
-				score: 3.3,
 				slots: ['logged', 'logged', 'warn', 'none']
 			}
 		]
 	},
 	lsj: {
-		photoAnalyzedCount: 22,
 		textOnlyCount: 2,
-		tagStats: [
-			{ label: '채소', count: 14, avgScore: 3.7, kind: 'ok' },
-			{ label: '한식', count: 8, avgScore: 3.4, kind: 'ok' },
-			{ label: '양식', count: 4, avgScore: 2.8, kind: 'neutral' }
-		],
+		taggedMeals: withEarlierWeeks(LSJ_WEEK_MEALS),
 		week: [
 			{
 				id: 'lsj-1',
@@ -621,7 +787,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 182,
 				protein: 118,
 				fat: 56,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -633,7 +798,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 190,
 				protein: 124,
 				fat: 58,
-				score: 3.6,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -645,7 +809,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 215,
 				protein: 110,
 				fat: 68,
-				score: 2.9,
 				slots: ['logged', 'logged', 'logged', 'warn']
 			},
 			{
@@ -657,7 +820,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 175,
 				protein: 112,
 				fat: 52,
-				score: 3.4,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -669,7 +831,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 188,
 				protein: 120,
 				fat: 55,
-				score: 3.6,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -681,7 +842,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 184,
 				protein: 116,
 				fat: 57,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -693,7 +853,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 196,
 				protein: 112,
 				fat: 60,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			}
 		],
@@ -706,7 +865,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 192,
 				protein: 115,
 				fat: 60,
-				score: 3.3,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -717,7 +875,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 186,
 				protein: 118,
 				fat: 55,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -728,7 +885,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 190,
 				protein: 116,
 				fat: 58,
-				score: 3.4,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			},
 			{
@@ -739,19 +895,13 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 189,
 				protein: 116,
 				fat: 57,
-				score: 3.5,
 				slots: ['logged', 'logged', 'logged', 'logged']
 			}
 		]
 	},
 	cma: {
-		photoAnalyzedCount: 9,
 		textOnlyCount: 3,
-		tagStats: [
-			{ label: '간편식', count: 6, avgScore: 2.9, kind: 'neutral' },
-			{ label: '채소', count: 4, avgScore: 3.2, kind: 'ok' },
-			{ label: '튀김 · 가공', count: 3, avgScore: 1.9, kind: 'warn' }
-		],
+		taggedMeals: withEarlierWeeks(CMA_WEEK_MEALS),
 		week: [
 			{
 				id: 'cma-1',
@@ -762,7 +912,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 178,
 				protein: 78,
 				fat: 52,
-				score: 3.0,
 				slots: ['logged', 'logged', 'none', 'logged']
 			},
 			{
@@ -774,7 +923,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 194,
 				protein: 84,
 				fat: 60,
-				score: 2.9,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -786,7 +934,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 0,
 				protein: 0,
 				fat: 0,
-				score: null,
 				slots: ['none', 'none', 'none', 'none']
 			},
 			{
@@ -798,7 +945,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 162,
 				protein: 74,
 				fat: 48,
-				score: 3.1,
 				slots: ['logged', 'logged', 'none', 'none']
 			},
 			{
@@ -810,7 +956,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 190,
 				protein: 92,
 				fat: 58,
-				score: 3.2,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -822,7 +967,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 180,
 				protein: 88,
 				fat: 56,
-				score: 3.0,
 				slots: ['logged', 'logged', 'none', 'logged']
 			},
 			{
@@ -834,7 +978,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 68,
 				protein: 38,
 				fat: 20,
-				score: 3.0,
 				slots: ['logged', 'none', 'err', 'warn']
 			}
 		],
@@ -847,7 +990,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 180,
 				protein: 82,
 				fat: 54,
-				score: 2.9,
 				slots: ['logged', 'logged', 'none', 'logged']
 			},
 			{
@@ -858,7 +1000,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 184,
 				protein: 86,
 				fat: 55,
-				score: 3.0,
 				slots: ['logged', 'logged', 'logged', 'none']
 			},
 			{
@@ -869,7 +1010,6 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 176,
 				protein: 80,
 				fat: 52,
-				score: 3.0,
 				slots: ['logged', 'logged', 'none', 'logged']
 			},
 			{
@@ -880,12 +1020,18 @@ export const REPORT_SERIES: Record<string, MemberReportDataset> = {
 				carb: 146,
 				protein: 72,
 				fat: 45,
-				score: 3.1,
 				slots: ['logged', 'warn', 'err', 'none']
 			}
 		]
 	}
 };
+
+export const REPORT_SERIES: Record<string, MemberReportDataset> = Object.fromEntries(
+	Object.entries(REPORT_SERIES_BASE).map(([key, base]) => [
+		key,
+		{ ...base, days: withEarlierDays(base.week) }
+	])
+);
 
 export interface ReportCalendarCell {
 	d: string;
@@ -1118,7 +1264,6 @@ export const STATIC_MEMBERS: MemberSummary[] = [
 		kcal: 1860,
 		goal: 1800,
 		protein: 112,
-		score: '3.5/4',
 		statusKind: 'need',
 		statusLabel: '코멘트 대기',
 		timeLabel: '19:20',
@@ -1132,36 +1277,28 @@ export const STATIC_MEMBERS: MemberSummary[] = [
 				label: '아침',
 				hasPhoto: true,
 				img: salmonBowlImg,
-				badge: '620',
-				dotClass: 'logged',
-				dotSym: '●'
+				badge: '620'
 			},
 			{
 				key: 'lunch',
 				label: '점심',
 				hasPhoto: true,
 				img: cafeLunchImg,
-				badge: '540',
-				dotClass: 'logged',
-				dotSym: '●'
+				badge: '540'
 			},
 			{
 				key: 'dinner',
 				label: '저녁',
 				hasPhoto: true,
 				img: dinnerSaladImg,
-				badge: '490',
-				dotClass: 'logged',
-				dotSym: '●'
+				badge: '490'
 			},
 			{
 				key: 'snack',
 				label: '간식',
 				hasPhoto: false,
 				img: '',
-				badge: '210',
-				dotClass: 'logged',
-				dotSym: '●'
+				badge: '210'
 			}
 		]
 	},
@@ -1171,7 +1308,6 @@ export const STATIC_MEMBERS: MemberSummary[] = [
 		kcal: 620,
 		goal: 1750,
 		protein: 38,
-		score: '3.0/4',
 		statusKind: 'done',
 		statusLabel: '피드백 완료',
 		timeLabel: '14:05',
@@ -1185,36 +1321,28 @@ export const STATIC_MEMBERS: MemberSummary[] = [
 				label: '아침',
 				hasPhoto: true,
 				img: salmonBowlImg,
-				badge: '620',
-				dotClass: 'logged',
-				dotSym: '●'
+				badge: '620'
 			},
 			{
 				key: 'lunch',
 				label: '점심',
 				hasPhoto: false,
 				img: '',
-				badge: '미기록',
-				dotClass: 'none',
-				dotSym: '-'
+				badge: '미기록'
 			},
 			{
 				key: 'dinner',
 				label: '저녁',
 				hasPhoto: true,
 				img: dinnerSaladImg,
-				badge: '실패',
-				dotClass: 'err',
-				dotSym: '!'
+				badge: '실패'
 			},
 			{
 				key: 'snack',
 				label: '간식',
 				hasPhoto: false,
 				img: '',
-				badge: '보류',
-				dotClass: 'wait',
-				dotSym: '○'
+				badge: '보류'
 			}
 		]
 	}

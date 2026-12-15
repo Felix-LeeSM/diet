@@ -1,5 +1,6 @@
 <script lang="ts">
-import { fade, scale } from 'svelte/transition';
+import { scale } from 'svelte/transition';
+import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import type { DietStore } from '#lib/state/dietStore.svelte.ts';
 import { motionDuration } from '#lib/ui/motion.ts';
 
@@ -10,199 +11,173 @@ interface Props {
 let { store }: Props = $props();
 </script>
 
-{#if store.fbTarget}
+<ModalDialog
+	open={!!store.fbTarget}
+	label="컴포넌트 피드백 작성"
+	onClose={() => {
+		store.fbTarget = null;
+	}}
+	placement="center"
+>
 	<div
-		class="modal-overlay"
-		role="presentation"
-		in:fade={{ duration: motionDuration(180) }}
-		out:fade={{ duration: motionDuration(140) }}
-		onclick={(e) => {
-			if (e.target === e.currentTarget) {
-				store.fbTarget = null;
-			}
-		}}
+		class="modal-card"
+		in:scale={{ start: 0.94, duration: motionDuration(200), opacity: 0 }}
+		out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
 	>
-		<div
-			class="modal-card"
-			role="dialog"
-			aria-modal="true"
-			aria-label="컴포넌트 피드백 작성"
-			in:scale={{ start: 0.94, duration: motionDuration(200), opacity: 0 }}
-			out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
-		>
-			<div class="card-head">
-				<div class="wrap" style="flex:1 1 auto">
-					<span style="font-size:0.75rem;color:#166b5b;font-weight:700">선택한 컴포넌트</span>
-					<h2 class="wrap" style="font-size:1.0625rem">{store.fbTarget}</h2>
-				</div>
-				<button
-					type="button"
-					class="collab-btn"
-					style="flex-shrink:0"
-					onclick={() => {
-						store.fbTarget = null;
-					}}
-				>
-					닫기
-				</button>
-			</div>
-			<div style="font-size:0.75rem;color:#616c79">
-				현재 조합: {store.sel.role} · {store.sel.combo} · {store.selectedDateTitle()} · {store.sel
-					.tone}
-			</div>
-			{#if store.feedbacksForTarget().length > 0}
-				<div style="background:#f5f6f8;border-radius:10px;padding:8px 10px;display:grid;gap:4px">
-					<span style="font-size:0.75rem;font-weight:700;color:#4e5968">
-						이 컴포넌트 기존 피드백 {store.feedbacksForTarget().length}건
-					</span>
-					{#each store.feedbacksForTarget() as item (item.id)}
-						<div style="font-size:0.75rem;color:#191f28" class="wrap">
-							[{item.context}] {item.body}
-						</div>
-					{/each}
-				</div>
-			{/if}
-			<div class="fb-tag-row" role="group" aria-label="피드백 유형">
-				{#each ['개선', '좋음', '질문', '삭제'] as kind (kind)}
-					<button
-						type="button"
-						class="fb-tag-btn"
-						aria-pressed={store.fbKind === kind}
-						onclick={() => {
-							store.fbKind = kind;
-						}}
-					>
-						{kind === '삭제' ? '삭제 요청' : kind}
-					</button>
-				{/each}
-			</div>
-			<div>
-				<label for="fb-author" style="display:block;font-size:0.8125rem;color:#4e5968;margin-bottom:4px">
-					작성자 (선택)
-				</label>
-				<input
-					id="fb-author"
-					type="text"
-					class="m-input"
-					style="width:100%;background:#f5f6f8"
-					placeholder="예: 트레이너 / 펠릭스"
-					bind:value={store.fbAuthor}
-				/>
-			</div>
-			<div>
-				<label for="fb-body" style="display:block;font-size:0.8125rem;color:#4e5968;margin-bottom:4px">
-					피드백 내용
-				</label>
-				<textarea
-					id="fb-body"
-					class="fb-textarea"
-					placeholder="이 컴포넌트의 배치, 정보량, 문구, 색상에 대한 의견을 적어주세요."
-					bind:value={store.fbText}
-				></textarea>
+		<div class="card-head modal-head">
+			<div class="wrap" style="flex:1 1 auto">
+				<span style="font-size:0.75rem;color:#166b5b;font-weight:700">선택한 컴포넌트</span>
+				<h2 class="wrap" style="font-size:1.0625rem">{store.fbTarget}</h2>
 			</div>
 			<button
 				type="button"
-				class="soft-cta"
-				style="background:#166b5b;color:#ffffff"
-				onclick={() => store.sendComponentFeedback()}
+				class="collab-btn"
+				style="flex-shrink:0"
+				onclick={() => {
+					store.fbTarget = null;
+				}}
 			>
-				개발자에게 보내기
+				닫기
 			</button>
 		</div>
-	</div>
-{/if}
-
-{#if store.devHistoryOpen}
-	<div
-		class="modal-overlay"
-		role="presentation"
-		in:fade={{ duration: motionDuration(180) }}
-		out:fade={{ duration: motionDuration(140) }}
-		onclick={(e) => {
-			if (e.target === e.currentTarget) {
-				store.devHistoryOpen = false;
-			}
-		}}
-	>
-		<div
-			class="modal-card"
-			role="dialog"
-			aria-modal="true"
-			aria-label="개발자에게 보낸 피드백"
-			in:scale={{ start: 0.94, duration: motionDuration(200), opacity: 0 }}
-			out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
+		<div style="font-size:0.75rem;color:#616c79">
+			현재 조합: {store.sel.role} · {store.sel.combo} · {store.selectedDateTitle()} · {store.sel
+				.tone}
+		</div>
+		{#if store.feedbacksForTarget().length > 0}
+			<div style="background:#f5f6f8;border-radius:10px;padding:8px 10px;display:grid;gap:4px">
+				<span style="font-size:0.75rem;font-weight:700;color:#4e5968">
+					이 컴포넌트 기존 피드백 {store.feedbacksForTarget().length}건
+				</span>
+				{#each store.feedbacksForTarget() as item (item.id)}
+					<div style="font-size:0.75rem;color:#191f28" class="wrap">
+						[{item.context}] {item.body}
+					</div>
+				{/each}
+			</div>
+		{/if}
+		<div class="fb-tag-row" role="group" aria-label="피드백 유형">
+			{#each ['개선', '좋음', '질문', '삭제'] as kind (kind)}
+				<button
+					type="button"
+					class="fb-tag-btn"
+					aria-pressed={store.fbKind === kind}
+					onclick={() => {
+						store.fbKind = kind;
+					}}
+				>
+					{kind === '삭제' ? '삭제 요청' : kind}
+				</button>
+			{/each}
+		</div>
+		<div>
+			<label for="fb-author" style="display:block;font-size:0.8125rem;color:#4e5968;margin-bottom:4px">
+				작성자 (선택)
+			</label>
+			<input
+				id="fb-author"
+				type="text"
+				class="m-input"
+				style="width:100%;background:#f5f6f8"
+				placeholder="예: 트레이너 / 펠릭스"
+				bind:value={store.fbAuthor}
+			/>
+		</div>
+		<div>
+			<label for="fb-body" style="display:block;font-size:0.8125rem;color:#4e5968;margin-bottom:4px">
+				피드백 내용
+			</label>
+			<textarea
+				id="fb-body"
+				class="fb-textarea"
+				placeholder="이 컴포넌트의 배치, 정보량, 문구, 색상에 대한 의견을 적어주세요."
+				bind:value={store.fbText}
+			></textarea>
+		</div>
+		<button
+			type="button"
+			class="soft-cta modal-foot"
+			style="background:#166b5b;color:#ffffff"
+			onclick={() => store.sendComponentFeedback()}
 		>
-			<div class="card-head">
-				<div>
-					<h2 style="font-size:1.0625rem">개발자에게 보낸 피드백</h2>
-					<span style="font-size:0.75rem;color:#616c79">총 {store.devReports.length}건 전달됨</span>
+			개발자에게 보내기
+		</button>
+	</div>
+</ModalDialog>
+
+<ModalDialog
+	open={store.devHistoryOpen}
+	label="개발자에게 보낸 피드백"
+	onClose={() => {
+		store.devHistoryOpen = false;
+	}}
+	placement="center"
+>
+	<div
+		class="modal-card"
+		in:scale={{ start: 0.94, duration: motionDuration(200), opacity: 0 }}
+		out:scale={{ start: 0.96, duration: motionDuration(140), opacity: 0 }}
+	>
+		<div class="card-head modal-head">
+			<div>
+				<h2 style="font-size:1.0625rem">개발자에게 보낸 피드백</h2>
+				<span style="font-size:0.75rem;color:#616c79">총 {store.devReports.length}건 전달됨</span>
+			</div>
+			<button
+				type="button"
+				class="collab-btn"
+				onclick={() => {
+					store.devHistoryOpen = false;
+				}}
+			>
+				닫기
+			</button>
+		</div>
+		{#if store.devReports.length === 0}
+			<p style="font-size:0.875rem;color:#4e5968">
+				아직 보낸 피드백이 없습니다. [컴포넌트 피드백]이나 앱 안 [내 정보 → 의견·불편 보내기]로
+				개발자에게 바로 보낼 수 있어요.
+			</p>
+		{:else}
+			<div style="display:grid;gap:10px">
+				<div style="display:grid;gap:6px;max-height:280px;overflow:auto">
+					{#each store.devReports.slice().reverse() as report (report.id)}
+						<div style="background:#f5f6f8;border-radius:12px;padding:12px;display:grid;gap:4px">
+							<div
+								style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:0.75rem"
+							>
+								<strong class="wrap">
+									[{report.kind}] {report.component || '앱 내 의견'}
+								</strong>
+								<button
+									type="button"
+									style="min-width:44px;min-height:44px;padding:0 8px;border:0;background:transparent;color:#9e2121;cursor:pointer;font-weight:700;flex-shrink:0"
+									onclick={() => store.removeDevReport(report.id)}
+								>
+									삭제
+								</button>
+							</div>
+							<p style="font-size:0.8125rem;color:#191f28" class="wrap">{report.body}</p>
+							<span style="font-size:0.75rem;color:#616c79" class="wrap">
+								{report.sender} · {report.context}
+							</span>
+						</div>
+					{/each}
 				</div>
 				<button
 					type="button"
 					class="collab-btn"
-					onclick={() => {
-						store.devHistoryOpen = false;
-					}}
+					style="justify-content:center;color:#9e2121"
+					onclick={() => store.clearDevReports()}
 				>
-					닫기
+					기록 비우기
 				</button>
 			</div>
-			{#if store.devReports.length === 0}
-				<p style="font-size:0.875rem;color:#4e5968">
-					아직 보낸 피드백이 없습니다. [컴포넌트 피드백]이나 앱 안 [내 정보 → 의견·불편 보내기]로
-					개발자에게 바로 보낼 수 있어요.
-				</p>
-			{:else}
-				<div style="display:grid;gap:10px">
-					<div style="display:grid;gap:6px;max-height:280px;overflow:auto">
-						{#each store.devReports.slice().reverse() as report (report.id)}
-							<div style="background:#f5f6f8;border-radius:12px;padding:12px;display:grid;gap:4px">
-								<div
-									style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:0.75rem"
-								>
-									<strong class="wrap">
-										[{report.kind}] {report.component || '앱 내 의견'}
-									</strong>
-									<button
-										type="button"
-										style="min-width:44px;min-height:44px;padding:0 8px;border:0;background:transparent;color:#9e2121;cursor:pointer;font-weight:700;flex-shrink:0"
-										onclick={() => store.removeDevReport(report.id)}
-									>
-										삭제
-									</button>
-								</div>
-								<p style="font-size:0.8125rem;color:#191f28" class="wrap">{report.body}</p>
-								<span style="font-size:0.75rem;color:#616c79" class="wrap">
-									{report.sender} · {report.context}
-								</span>
-							</div>
-						{/each}
-					</div>
-					<button
-						type="button"
-						class="collab-btn"
-						style="justify-content:center;color:#9e2121"
-						onclick={() => store.clearDevReports()}
-					>
-						기록 비우기
-					</button>
-				</div>
-			{/if}
-		</div>
+		{/if}
 	</div>
-{/if}
+</ModalDialog>
 
 <style>
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(16, 18, 20, 0.5);
-		z-index: 2147483500;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 16px;
-	}
 	.modal-card {
 		width: 100%;
 		max-width: 460px;
@@ -216,6 +191,23 @@ let { store }: Props = $props();
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
+	}
+	/* 내용이 길어 카드가 스크롤돼도 제목·닫기와 보내기 버튼은 카드 위아래에 붙어 있다 */
+	.modal-head,
+	.modal-foot {
+		position: sticky;
+		z-index: 1;
+	}
+	.modal-head {
+		top: -16px;
+		margin: -16px -16px 0;
+		padding: 16px;
+		background: #ffffff;
+		border-bottom: 1px solid #e5e8eb;
+	}
+	.modal-foot {
+		bottom: -16px;
+		box-shadow: 0 0 0 8px #ffffff;
 	}
 	.collab-btn {
 		position: relative;

@@ -169,7 +169,12 @@
 			"tailwindDirectives": true
 		}
 	},
+	"plugins": ["./no-vi-mock.grit"],
 	"overrides": [
+		{
+			"includes": ["src/lib/domain/**", "**/*.test.ts"],
+			"plugins": ["./pure-core.grit"]
+		},
 		{
 			"includes": ["src/app.d.ts"],
 			"linter": {

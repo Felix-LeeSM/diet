@@ -45,35 +45,8 @@ onMount(() => {
 			store.triggerToast(0);
 		}
 	}, 500);
-	const onKey = (event: KeyboardEvent): void => {
-		if (event.key !== 'Escape') {
-			return;
-		}
-		if (store.fbTarget) {
-			store.fbTarget = null;
-		} else if (store.devHistoryOpen) {
-			store.devHistoryOpen = false;
-		} else if (store.sheet) {
-			store.closeSheet();
-		} else if (store.navMenuOpen) {
-			store.navMenuOpen = false;
-		}
-	};
-	const onDocClick = (event: MouseEvent): void => {
-		if (!store.navMenuOpen) {
-			return;
-		}
-		const target = event.target as HTMLElement | null;
-		if (!target?.closest('.nav-dropdown, .m-topbar')) {
-			store.navMenuOpen = false;
-		}
-	};
-	window.addEventListener('keydown', onKey);
-	window.addEventListener('click', onDocClick);
 	return () => {
 		clearTimeout(timer);
-		window.removeEventListener('keydown', onKey);
-		window.removeEventListener('click', onDocClick);
 	};
 });
 
@@ -114,7 +87,7 @@ function handleInterceptClick(event: MouseEvent): void {
 }
 </script>
 
-<div class="desk-stage" data-tone={store.sel.tone}>
+<div class="desk-stage" data-tone={store.sel.tone} data-button={store.sel.button}>
 	<TestDock {store} />
 
 	<SafariChrome {store} onInterceptClick={handleInterceptClick}>
@@ -127,6 +100,11 @@ function handleInterceptClick(event: MouseEvent): void {
 			onDismiss={() => store.dismissToast()}
 			onPause={() => store.pauseToast()}
 			onResume={() => store.resumeToast()}
+			more={store.toastMore}
+			cta={store.toastCtaLabel()}
+			shownSeq={store.toastShownSeq}
+			announce={[store.toastNewest.title, store.toastNewest.body].filter(Boolean).join('. ')}
+			announceSeq={store.toastNewestSeq}
 		/>
 
 		<AppHeader {store} />

@@ -13,7 +13,9 @@ Current policy:
 
 - Do not copy a memory tree from another project.
 - Add a skill only when repeated diet work needs a reusable method.
-- Skill bodies live under `.agents/skills/<name>/SKILL.md`.
+- Skill bodies live under `.agents/skills/<name>/SKILL.md`. Claude Code loads
+  each one through a symlink `.claude/skills/<name>` ->
+  `../../.agents/skills/<name>`; add that symlink with every new skill.
 - Keep skills repo-agnostic where practical and link to diet docs for local
   policy.
 - Directory-local `AGENTS.md` files and `docs/work/active/*.md` are the

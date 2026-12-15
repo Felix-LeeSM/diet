@@ -1,5 +1,67 @@
 @import "tailwindcss";
 
+/* 톤(T1~T10)이 [data-tone] 요소에서 바꾸는 변수를 그대로 가리켜야 하므로 inline 으로 연결한다 */
+@theme inline {
+	--color-canvas: var(--canvas);
+	--color-card: var(--card);
+	--color-tile: var(--tile);
+	--color-hairline: var(--hairline);
+	--color-ink-1: var(--ink-1);
+	--color-ink-2: var(--ink-2);
+	--color-ink-3: var(--ink-3);
+	--color-accent: var(--accent);
+	--color-accent-soft: var(--accent-soft);
+	--color-accent-hover: var(--accent-hover);
+	--color-on-accent: var(--on-accent);
+	--color-day-active-bg: var(--day-active-bg);
+	--color-day-active-fg: var(--day-active-fg);
+	--color-badge-dot: var(--badge-dot);
+	--color-mark: var(--mark);
+	--color-mark-bg: var(--mark-bg);
+	--color-macro-carb: var(--macro-carb);
+	--color-macro-prot: var(--macro-prot);
+	--color-macro-fat: var(--macro-fat);
+	--color-heat-1-bg: var(--heat-1-bg);
+	--color-heat-1-ink: var(--heat-1-ink);
+	--color-heat-2-bg: var(--heat-2-bg);
+	--color-heat-2-ink: var(--heat-2-ink);
+	--color-ok-bg: var(--ok-bg);
+	--color-ok-ink: var(--ok-ink);
+	--color-info-bg: var(--info-bg);
+	--color-info-ink: var(--info-ink);
+	--color-confirm-bg: var(--confirm-bg);
+	--color-confirm-ink: var(--confirm-ink);
+	--color-error-bg: var(--error-bg);
+	--color-error-ink: var(--error-ink);
+	--color-primary-bg: var(--primary-bg);
+	--color-primary-ink: var(--primary-ink);
+	--color-primary-line: var(--primary-line);
+	--color-primary-hover-bg: var(--primary-hover-bg);
+	--color-toast-card-bg: var(--toast-card-bg);
+	--color-toast-card-ink: var(--toast-card-ink);
+	--color-toast-card-sub: var(--toast-card-sub);
+	--shadow-toast: var(--toast-card-shadow);
+}
+
+/* 지금 화면이 쓰는 글자 크기와 모서리 값을 rem 토큰으로 둔다. 줄 높이는 body(1.5)를 물려받는다 */
+@theme {
+	--text-micro: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-xs--line-height: initial;
+	--text-caption: 0.8125rem;
+	--text-sm: 0.875rem;
+	--text-sm--line-height: initial;
+	--text-body: 0.9375rem;
+	--text-base: 1rem;
+	--text-base--line-height: initial;
+	--text-title: 1.0625rem;
+	--text-lg: 1.125rem;
+	--text-lg--line-height: initial;
+	--radius-tile: 0.625rem;
+	--radius-panel: 0.875rem;
+	--radius-sheet: 1.375rem;
+}
+
 *,
 *::before,
 *::after {
@@ -13,7 +75,45 @@ body {
 	max-width: 100%;
 }
 
+/* 토스트 표면은 각 톤의 팔레트에서 파생한다 (톤 블록이 [data-tone] 요소에서 var() 를 다시 해석) */
 :root,
+[data-tone] {
+	--toast-card-bg: var(--card);
+	--toast-card-ink: var(--ink-1);
+	--toast-card-sub: var(--ink-2);
+	--toast-card-shadow:
+		0 10px 30px color-mix(in srgb, var(--shadow-ink) 16%, transparent), 0 0 0 1px var(--hairline);
+}
+
+:root,
+/* 주 버튼 강도(Q0~Q3): 이 변수만 바꿔 앱의 모든 .soft-cta 가 함께 바뀐다. 톤 블록과 같은 요소에서 다시 해석된다 */
+[data-tone] {
+	--primary-bg: var(--accent);
+	--primary-ink: var(--on-accent);
+	--primary-line: transparent;
+	--primary-hover-bg: var(--accent-hover);
+}
+
+[data-tone][data-button="Q1"] {
+	--primary-bg: var(--accent-soft);
+	--primary-ink: var(--accent);
+	--primary-hover-bg: color-mix(in srgb, var(--accent) 14%, var(--accent-soft));
+}
+
+[data-tone][data-button="Q2"] {
+	--primary-bg: transparent;
+	--primary-ink: var(--accent);
+	--primary-line: var(--accent);
+	--primary-hover-bg: var(--accent-soft);
+}
+
+[data-tone][data-button="Q3"] {
+	--primary-bg: var(--tile);
+	--primary-ink: var(--ink-1);
+	--primary-line: color-mix(in srgb, var(--ink-1) 14%, transparent);
+	--primary-hover-bg: color-mix(in srgb, var(--ink-1) 8%, var(--tile));
+}
+
 [data-tone="T1"] {
 	--canvas: #f2f4f6;
 	--card: #ffffff;
@@ -31,27 +131,20 @@ body {
 	--macro-carb: #2b3645;
 	--macro-prot: #166b5b;
 	--macro-fat: #768291;
-	--confirm-bg: #fbf5e8;
-	--confirm-ink: #7a5216;
-	--error-bg: #fdf0f0;
-	--error-ink: #9e2121;
-	--info-bg: #eef4fb;
-	--info-ink: #1a4d85;
-	--ok-bg: #f3f9f5;
-	--ok-ink: #146131;
 	--heat-1-bg: #f1f7f5;
 	--heat-1-ink: #115649;
 	--heat-2-bg: #dcece7;
 	--heat-2-ink: #0d473c;
-	--toast-card-bg: #ffffff;
-	--toast-card-ink: #191f28;
-	--toast-card-sub: #4e5968;
-	--toast-card-shadow: 0 10px 30px rgba(25, 31, 40, 0.16), 0 0 0 1px rgba(25, 31, 40, 0.06);
-	--snack-bg: #1f2630;
-	--snack-ink: #ffffff;
-	--snack-sub: #cbd5e1;
-	--snack-act: #6ee7b7;
 	--badge-dot: #e14343;
+	--confirm-bg: #faf2ec;
+	--confirm-ink: #814c13;
+	--error-bg: #fbf0f1;
+	--error-ink: #9e3339;
+	--info-bg: #edf5fc;
+	--info-ink: #0f5d94;
+	--ok-bg: #eef6ef;
+	--ok-ink: #2e6634;
+	--shadow-ink: #191f28;
 }
 
 [data-tone="T2"] {
@@ -75,7 +168,15 @@ body {
 	--heat-1-ink: #1248a3;
 	--heat-2-bg: #c7ddfc;
 	--heat-2-ink: #0d377d;
-	--snack-act: #93c5fd;
+	--confirm-bg: #fbf2ea;
+	--confirm-ink: #864c04;
+	--error-bg: #fbf0f1;
+	--error-ink: #a82733;
+	--info-bg: #eef4fc;
+	--info-ink: #2b58a4;
+	--ok-bg: #edf7ee;
+	--ok-ink: #21672b;
+	--shadow-ink: #191f28;
 }
 
 [data-tone="T3"] {
@@ -99,7 +200,15 @@ body {
 	--heat-1-ink: #96350f;
 	--heat-2-bg: #f7d5c6;
 	--heat-2-ink: #7a2909;
-	--snack-act: #fdba74;
+	--confirm-bg: #faf2e7;
+	--confirm-ink: #7b5100;
+	--error-bg: #fcf1ed;
+	--error-ink: #a82b12;
+	--info-bg: #eff4fa;
+	--info-ink: #2457a2;
+	--ok-bg: #ecf7ee;
+	--ok-ink: #05663e;
+	--shadow-ink: #211d1a;
 }
 
 [data-tone="T4"] {
@@ -123,8 +232,15 @@ body {
 	--heat-1-ink: #2b4535;
 	--heat-2-bg: #dfeae2;
 	--heat-2-ink: #1e3327;
-	--toast-card-bg: #faf8f4;
-	--snack-act: #a7f3d0;
+	--confirm-bg: #f8f1e7;
+	--confirm-ink: #764d03;
+	--error-bg: #faefeb;
+	--error-ink: #953522;
+	--info-bg: #eef2f8;
+	--info-ink: #2e5691;
+	--ok-bg: #ecf4ed;
+	--ok-ink: #15623e;
+	--shadow-ink: #221e1b;
 }
 
 [data-tone="T5"] {
@@ -148,7 +264,15 @@ body {
 	--heat-1-ink: #412ca8;
 	--heat-2-bg: #d4ccf8;
 	--heat-2-ink: #2d1d7d;
-	--snack-act: #c4b5fd;
+	--confirm-bg: #fbf1ea;
+	--confirm-ink: #7f4e04;
+	--error-bg: #fbf1f1;
+	--error-ink: #a82925;
+	--info-bg: #eef4fd;
+	--info-ink: #0d5aa0;
+	--ok-bg: #ecf7f0;
+	--ok-ink: #0a6834;
+	--shadow-ink: #1b1926;
 }
 
 [data-tone="T6"] {
@@ -168,27 +292,23 @@ body {
 	--macro-carb: #d8dee9;
 	--macro-prot: #34d399;
 	--macro-fat: #6b7685;
-	--confirm-bg: #27231a;
-	--confirm-ink: #f3d08a;
-	--error-bg: #2b1b1d;
-	--error-ink: #fca5a5;
-	--info-bg: #1a2330;
-	--info-ink: #93c5fd;
-	--ok-bg: #162821;
-	--ok-ink: #6ee7b7;
 	--heat-1-bg: #1e2e29;
 	--heat-1-ink: #6ee7b7;
 	--heat-2-bg: #254c3e;
 	--heat-2-ink: #a7f3d0;
-	--toast-card-bg: #262b31;
-	--toast-card-ink: #f2f4f7;
-	--toast-card-sub: #a3acb8;
-	--toast-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
-	--snack-bg: #2b3139;
-	--snack-ink: #f2f4f7;
-	--snack-sub: #cbd5e1;
-	--snack-act: #34d399;
 	--badge-dot: #fb7185;
+	--confirm-bg: #2a1d11;
+	--confirm-ink: #d49a66;
+	--error-bg: #2e191a;
+	--error-ink: #f88686;
+	--info-bg: #102130;
+	--info-ink: #68ade8;
+	--ok-bg: #152417;
+	--ok-ink: #7bb47e;
+	--shadow-ink: #000000;
+	--toast-card-bg: #23262a;
+	--toast-card-shadow:
+		0 12px 32px color-mix(in srgb, var(--shadow-ink) 50%, transparent), 0 0 0 1px var(--hairline);
 }
 
 [data-tone="T7"] {
@@ -212,7 +332,15 @@ body {
 	--heat-1-ink: #3b4b1b;
 	--heat-2-bg: #dce5c9;
 	--heat-2-ink: #2b3812;
-	--snack-act: #bef264;
+	--confirm-bg: #faf2e9;
+	--confirm-ink: #7c5100;
+	--error-bg: #fcf1ed;
+	--error-ink: #9e3622;
+	--info-bg: #eff4fb;
+	--info-ink: #2f5a9a;
+	--ok-bg: #edf6ef;
+	--ok-ink: #116741;
+	--shadow-ink: #1f2219;
 }
 
 [data-tone="T8"] {
@@ -236,7 +364,15 @@ body {
 	--heat-1-ink: #3d3128;
 	--heat-2-bg: #dfd3c3;
 	--heat-2-ink: #231c17;
-	--snack-act: #fbbf24;
+	--confirm-bg: #f9f2e8;
+	--confirm-ink: #795008;
+	--error-bg: #fcf0ec;
+	--error-ink: #953c2a;
+	--info-bg: #eff3fa;
+	--info-ink: #34588e;
+	--ok-bg: #edf6ee;
+	--ok-ink: #1f6543;
+	--shadow-ink: #231c17;
 }
 
 [data-tone="T9"] {
@@ -260,7 +396,15 @@ body {
 	--heat-1-ink: #1b3b5e;
 	--heat-2-bg: #d1e0f0;
 	--heat-2-ink: #122a45;
-	--snack-act: #93c5fd;
+	--confirm-bg: #fbf2ec;
+	--confirm-ink: #834d13;
+	--error-bg: #fbf1f1;
+	--error-ink: #a0343a;
+	--info-bg: #eef4fd;
+	--info-ink: #215b97;
+	--ok-bg: #eef7ef;
+	--ok-ink: #2e6634;
+	--shadow-ink: #161d26;
 }
 
 [data-tone="T10"] {
@@ -284,7 +428,15 @@ body {
 	--heat-1-ink: #7f371f;
 	--heat-2-bg: #f1d4c9;
 	--heat-2-ink: #622815;
-	--snack-act: #fdba74;
+	--confirm-bg: #fbf2e8;
+	--confirm-ink: #7b5104;
+	--error-bg: #fcf1ee;
+	--error-ink: #a4311b;
+	--info-bg: #f0f4fb;
+	--info-ink: #2a5a9f;
+	--ok-bg: #edf7ef;
+	--ok-ink: #01683f;
+	--shadow-ink: #241b17;
 }
 
 body {
@@ -456,6 +608,28 @@ select {
 	min-width: 0;
 }
 
+.report-card {
+	padding: 16px;
+	gap: 14px;
+}
+
+.card-lead {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--ink-1);
+	overflow-wrap: anywhere;
+	word-break: keep-all;
+}
+
+.report-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+}
+
 .card-head {
 	display: flex;
 	align-items: center;
@@ -602,8 +776,9 @@ select {
 	padding: 0 14px;
 	border: 0;
 	border-radius: 8px;
-	background: var(--accent);
-	color: var(--on-accent);
+	background: var(--primary-bg);
+	color: var(--primary-ink);
+	box-shadow: inset 0 0 0 1.5px var(--primary-line);
 	font-size: 0.8125rem;
 	font-weight: 700;
 	cursor: pointer;
@@ -615,7 +790,7 @@ select {
 }
 
 .soft-cta:hover {
-	background: var(--accent-hover);
+	background: var(--primary-hover-bg);
 }
 
 .status-chip {
@@ -650,11 +825,15 @@ select {
 	color: var(--error-ink);
 }
 
-.calm-card {
-	background: var(--confirm-bg);
-	color: var(--confirm-ink);
+.calm-card,
+.err-card {
+	background: var(--card);
+	color: var(--ink-2);
+	box-shadow:
+		inset 3px 0 0 var(--mark),
+		inset 0 0 0 1px var(--hairline);
 	border-radius: 8px;
-	padding: 10px 12px;
+	padding: 10px 12px 10px 15px;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -662,16 +841,34 @@ select {
 	gap: 8px;
 }
 
+/* W1: 경고 카드는 일반 카드 면을 쓰고, 경고색은 왼쪽 선·아이콘·배지 같은 작은 표시에만 쓴다 */
+.calm-card {
+	--mark: var(--confirm-ink);
+	--mark-bg: var(--confirm-bg);
+}
+
 .err-card {
-	background: var(--error-bg);
-	color: var(--error-ink);
-	border-radius: 8px;
-	padding: 10px 12px;
-	display: flex;
-	flex-wrap: wrap;
+	--mark: var(--error-ink);
+	--mark-bg: var(--error-bg);
+}
+
+.calm-card strong,
+.err-card strong {
+	color: var(--ink-1);
+}
+
+.alert-badge {
+	display: inline-flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
+	gap: 4px;
+	width: fit-content;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--mark-bg);
+	color: var(--mark);
+	font-size: 0.6875rem;
+	font-weight: 800;
+	white-space: nowrap;
 }
 
 .m-input {
@@ -804,4 +1001,34 @@ select {
 .is-fb-mode [data-fb]:hover {
 	outline: 2px solid var(--accent);
 	background-color: rgba(22, 107, 91, 0.04);
+}
+
+/* 지금 사용자가 할 수 없는 동작: 보이되 흐리게, 점선 테두리와 자물쇠(색이 아닌 단서)로 표시. 누르면 이유 알림 */
+/* :not(#none) 은 컴포넌트 범위 스타일보다 우선하도록 명시도만 올린다 */
+button[aria-disabled="true"]:not(#none) {
+	background: var(--tile);
+	color: var(--ink-3);
+	box-shadow: none;
+	outline: 1.5px dashed var(--ink-3);
+	outline-offset: -1.5px;
+	cursor: not-allowed;
+}
+button[aria-disabled="true"]:not(#none):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+button[aria-disabled="true"]:not(.no-lock)::before {
+	content: "";
+	display: inline-block;
+	flex-shrink: 0;
+	width: 0.8em;
+	height: 0.8em;
+	margin-right: 4px;
+	background: currentColor;
+	-webkit-mask:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")
+		center / contain no-repeat;
+	mask:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")
+		center / contain no-repeat;
 }

@@ -3,7 +3,6 @@ import { Plus } from '@lucide/svelte';
 import {
 	formatNum,
 	hasMealPhoto,
-	mealHeadline,
 	mealKcal,
 	mealProt,
 	mealScrimLabel,
@@ -12,8 +11,16 @@ import {
 	mealSubline,
 	ringDash
 } from '#lib/domain/meals.ts';
+import { effectivePlace, foodTagsLabel } from '#lib/domain/reports.ts';
 import type { Meal } from '#lib/domain/types.ts';
 import type { DietStore } from '#lib/state/dietStore.svelte.ts';
+import PlaceText from '../report/PlaceText.svelte';
+import ConfirmBadge from './ConfirmBadge.svelte';
+import ConfirmCueRow from './ConfirmCueRow.svelte';
+import IntakeRingsCard from './IntakeRingsCard.svelte';
+import MealPhotoGallery from './MealPhotoGallery.svelte';
+import RemainingKcalHero from './RemainingKcalHero.svelte';
+import SelectedMealSummary from './SelectedMealSummary.svelte';
 
 interface Props {
 	store: DietStore;
@@ -24,6 +31,33 @@ let { store }: Props = $props();
 const focused = $derived(store.focusedMeal());
 const combo = $derived(store.sel.combo);
 
+const P9_STATUS_INK: Record<ReturnType<typeof mealStatusKind>, string> = {
+	done: 'var(--ink-1)',
+	warn: 'var(--confirm-ink)',
+	need: 'var(--ink-3)',
+	err: 'var(--error-ink)'
+};
+
+const uploadBlock = $derived(store.uploadBlockReason());
+const analyzeBlock = $derived(store.analyzeBlockReason());
+
+// 올릴 수 없는 날에도 버튼은 보이고, 누르면 이유를 알림으로 알려준다
+function startUpload(key: Meal['key']): void {
+	if (uploadBlock) {
+		store.showBlocked(uploadBlock);
+		return;
+	}
+	store.openUploadFor(key);
+}
+
+function retry(key: Meal['key']): void {
+	if (analyzeBlock) {
+		store.showBlocked(analyzeBlock);
+		return;
+	}
+	store.retryMeal(key);
+}
+
 function tapTile(meal: Meal): void {
 	store.p1Focus = meal.key;
 	if (meal.status === 'empty' && store.canAnalyzeDay()) {
@@ -32,12 +66,173 @@ function tapTile(meal: Meal): void {
 }
 </script>
 
+{#snippet mealTiles()}
+<div class="tiles-4">
+	{#each store.meals as m (m.key)}
+		<button
+			type="button"
+			class="slot-tile-btn"
+			aria-current={store.p1Focus === m.key}
+			onclick={() => tapTile(m)}
+		>
+			<div class="slot-square" style="color:var(--ink-2)">
+				{#if m.status === 'needs_confirmation'}
+					<span class="tile-badge"><ConfirmBadge /></span>
+				{:else if m.status === 'failed'}
+					<span class="tile-badge"><ConfirmBadge kind="failed" /></span>
+				{/if}
+				{#if hasMealPhoto(m)}
+					<img src={m.photos[0]} alt={m.label} />
+					{#if m.photos.length > 1}<span class="photo-count tnum" aria-hidden="true">{m.photos.length}</span>{/if}
+					<span class="slot-scrim tnum">{mealScrimLabel(m, store.items)}</span>
+				{:else if m.status === 'empty'}
+					<Plus size={20} strokeWidth={2} aria-hidden="true" />
+				{:else if m.status === 'queued'}
+					<span class="pulse-dot" aria-hidden="true"></span>
+				{:else}
+					<span class="tnum" style="font-size:0.75rem;font-weight:700">
+						{mealScrimLabel(m, store.items)}
+					</span>
+				{/if}
+			</div>
+			<span class="slot-label">{m.label}</span>
+		</button>
+	{/each}
+</div>
+{/snippet}
+
+{#snippet focusedMealBlock()}
+<SelectedMealSummary {store} meal={focused} />
+
+{#if focused.comments.length > 0}
+	<div style="display:grid;gap:8px;padding-top:4px;border-top:1px solid var(--hairline)">
+		<div class="card-head">
+			<span class="card-sub tnum" style="font-weight:700;color:var(--ink-2)">
+				대화 {focused.comments.length}건
+			</span>
+			<button
+				type="button"
+				class="text-btn"
+				style="color:var(--accent);font-size:0.8125rem"
+				onclick={() => store.openMealDetail(focused.key)}
+			>
+				전체 보기 · 답글 ›
+			</button>
+		</div>
+		{#each focused.comments.slice(-2) as c (c.id)}
+			<div class="comment-bubble {c.isTrainer ? 'is-trainer' : ''}">
+				<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
+					<strong class="wrap">{c.author}</strong>
+					<span style="color:var(--ink-3);flex-shrink:0" class="tnum">{c.time}</span>
+				</div>
+				<p class="wrap" style="color:var(--ink-2)">{c.body}</p>
+			</div>
+		{/each}
+	</div>
+{/if}
+{/snippet}
+
+{#snippet mgFeed()}
+	{#each store.meals as m (m.key)}
+		<article class="w-card" style="padding:12px" data-fb="P3 · 밀리그램 식사 카드">
+			<div class="mg-row">
+				{#if hasMealPhoto(m)}
+					<span class="mg-thumb">
+						<img class="thumb-76" src={m.photos[0]} alt={m.label} />
+						{#if m.photos.length > 1}<span class="photo-count tnum" aria-hidden="true">{m.photos.length}</span>{/if}
+					</span>
+				{:else}
+					<div class="thumb-76-empty">{m.status === 'empty' ? m.label : '글 기록'}</div>
+				{/if}
+				<div style="min-width:0;display:grid;gap:4px">
+					<div class="card-head" style="gap:4px">
+						<span style="font-size:0.875rem;font-weight:700">
+							{m.label}
+							<span class="card-sub tnum" style="font-weight:400"> {m.time}</span>
+						</span>
+						{#if m.status === 'analyzed'}
+							<button
+								type="button"
+								class="text-btn tnum"
+								style="color:var(--accent);padding:0 4px"
+								aria-label="{m.label} 상세 보기, {formatNum(mealKcal(m, store.items))} kcal"
+								onclick={() => store.openMealDetail(m.key)}
+							>
+								{formatNum(mealKcal(m, store.items))} kcal ›
+							</button>
+						{:else if m.status === 'needs_confirmation'}
+							<ConfirmBadge />
+						{:else}
+							<span class="status-chip {mealStatusKind(m)}">
+								{mealStatusLabel(m, store.items)}
+							</span>
+						{/if}
+					</div>
+					{#if m.status === 'analyzed'}
+						<div style="display:grid;gap:4px">
+							<p class="wrap" style="font-size:0.8125rem;color:var(--ink-1);font-weight:700">{m.title}</p>
+							<span class="card-sub wrap" style="font-size:0.75rem">
+								{foodTagsLabel(m.foodTags)} · <PlaceText place={effectivePlace(m)} />
+							</span>
+							<div class="mg-chips tnum">
+								<span class="mg-chip">탄 {m.carb}g</span>
+								<span class="mg-chip">단 {mealProt(m, store.items)}g</span>
+								<span class="mg-chip">지 {m.fat}g</span>
+								{#if m.comments.length > 0}
+									<button type="button" class="t-mini-btn soft" onclick={() => store.openMealDetail(m.key)}>
+										댓글 {m.comments.length}
+									</button>
+								{/if}
+							</div>
+						</div>
+					{:else}
+						<div style="display:grid;gap:6px">
+							{#if m.status === 'needs_confirmation'}
+								<ConfirmCueRow {store} meal={m} />
+							{:else}
+								<span class="card-sub wrap" style="font-size:0.75rem">{mealSubline(m)}</span>
+							{/if}
+							<div style="display:flex;gap:8px;flex-wrap:wrap">
+								{#if m.status !== 'empty' && m.status !== 'needs_confirmation'}
+									<button type="button" class="t-mini-btn" onclick={() => store.openMealDetail(m.key)}>
+										상세{m.comments.length ? ` · 댓글 ${m.comments.length}` : ''}
+									</button>
+								{/if}
+								{#if m.status === 'failed'}
+									<button
+										type="button"
+										class="t-mini-btn err"
+										aria-disabled={analyzeBlock ? 'true' : undefined}
+										onclick={() => retry(m.key)}
+									>
+										다시 시도
+									</button>
+								{/if}
+								{#if m.status === 'empty'}
+									<button
+										type="button"
+										class="t-mini-btn soft"
+										aria-disabled={uploadBlock ? 'true' : undefined}
+										onclick={() => startUpload(m.key)}
+									>
+										기록하기
+									</button>
+								{/if}
+							</div>
+						</div>
+					{/if}
+				</div>
+			</div>
+		</article>
+	{/each}
+{/snippet}
+
 <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px" data-proto-target>
 	{#if store.role === 'trainer' && store.trainerViewingMember}
 		<section class="w-card" style="padding:10px 12px" data-fb="트레이너 · 열람 및 목표 수정 바">
 			<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
 				<span class="card-sub wrap">
-					트레이너 열람 중 (식사 올리기·분석 요청·댓글·목표 설정 가능, 숫자 정정 불가)
+					{store.activeMemberObj().name} 회원 식단을 보고 있어요
 				</span>
 				<button
 					type="button"
@@ -52,462 +247,50 @@ function tapTile(meal: Meal): void {
 		</section>
 	{/if}
 
-	{#if !store.canEditDay()}
-		<div class="readonly-banner" data-fb="7일 경과 열람 전용 안내">
-			<span class="wrap">7일이 지난 날짜는 기록 열람과 댓글만 가능해요.</span>
-			<button type="button" class="week-today-pill" onclick={() => store.jumpToToday()}>
-				최근 7일로
-			</button>
-		</div>
-	{/if}
 
 	{#if combo === 'P1'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" aria-label="오늘 섭취 목표 링" data-fb="P1 · 오늘 섭취 요약 카드 (4링)">
-				<div class="kcal-hero-row tnum">
-					<div>
-						<span class="kcal-big">{formatNum(store.todayKcal())}</span>
-						<span class="kcal-goal"> / {formatNum(store.targets.kcal)} kcal</span>
-					</div>
-					<span class="card-sub">
-						남은 {formatNum(Math.max(0, store.targets.kcal - store.todayKcal()))} kcal
-					</span>
-				</div>
-				<div class="rings-grid tnum">
-					<div class="ring-cell">
-						<div class="ring-wrap">
-							<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-								<circle cx="26" cy="26" r="21" fill="none" stroke="var(--tile)" stroke-width="5" />
-								<circle
-									cx="26"
-									cy="26"
-									r="21"
-									fill="none"
-									stroke="var(--accent)"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-dasharray={ringDash(store.todayKcal() / store.targets.kcal)}
-									transform="rotate(-90 26 26)"
-								/>
-							</svg>
-							<span class="ring-pct">
-								{Math.round((store.todayKcal() / store.targets.kcal) * 100)}%
-							</span>
-						</div>
-						<span class="ring-name">열량</span>
-					</div>
-					<div class="ring-cell">
-						<div class="ring-wrap">
-							<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-								<circle cx="26" cy="26" r="21" fill="none" stroke="var(--tile)" stroke-width="5" />
-								<circle
-									cx="26"
-									cy="26"
-									r="21"
-									fill="none"
-									stroke="var(--macro-carb)"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-dasharray={ringDash(store.todayCarb() / store.targets.carb)}
-									transform="rotate(-90 26 26)"
-								/>
-							</svg>
-							<span class="ring-pct">
-								{Math.round((store.todayCarb() / store.targets.carb) * 100)}%
-							</span>
-						</div>
-						<span class="ring-name">탄수 {store.todayCarb()}g</span>
-					</div>
-					<div class="ring-cell">
-						<div class="ring-wrap">
-							<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-								<circle cx="26" cy="26" r="21" fill="none" stroke="var(--tile)" stroke-width="5" />
-								<circle
-									cx="26"
-									cy="26"
-									r="21"
-									fill="none"
-									stroke="var(--macro-prot)"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-dasharray={ringDash(store.todayProt() / store.targets.protein)}
-									transform="rotate(-90 26 26)"
-								/>
-							</svg>
-							<span class="ring-pct">
-								{Math.round((store.todayProt() / store.targets.protein) * 100)}%
-							</span>
-						</div>
-						<span class="ring-name">단백 {store.todayProt()}g</span>
-					</div>
-					<div class="ring-cell">
-						<div class="ring-wrap">
-							<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-								<circle cx="26" cy="26" r="21" fill="none" stroke="var(--tile)" stroke-width="5" />
-								<circle
-									cx="26"
-									cy="26"
-									r="21"
-									fill="none"
-									stroke="var(--macro-fat)"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-dasharray={ringDash(store.todayFat() / store.targets.fat)}
-									transform="rotate(-90 26 26)"
-								/>
-							</svg>
-							<span class="ring-pct">
-								{Math.round((store.todayFat() / store.targets.fat) * 100)}%
-							</span>
-						</div>
-						<span class="ring-name">지방 {store.todayFat()}g</span>
-					</div>
-				</div>
-			</section>
+			<IntakeRingsCard {store} />
 
 			<section class="w-card" aria-label="오늘 4식사 타일" data-fb="P1 · 오늘 식사 4타일">
 				<div class="card-head">
 					<h2 class="card-title">오늘 식사</h2>
 					<span class="card-sub tnum">{store.todaySummaryLine()}</span>
 				</div>
-				<div class="tiles-4">
-					{#each store.meals as m (m.key)}
-						<button
-							type="button"
-							class="slot-tile-btn"
-							aria-current={store.p1Focus === m.key}
-							onclick={() => tapTile(m)}
-						>
-							<div class="slot-square" style="color:var(--ink-2)">
-								{#if hasMealPhoto(m)}
-									<img src={m.img} alt={m.label} />
-									<span class="slot-scrim tnum">{mealScrimLabel(m, store.items)}</span>
-								{:else if m.status === 'empty'}
-									<Plus size={20} strokeWidth={2} aria-hidden="true" />
-								{:else if m.status === 'queued'}
-									<span class="pulse-dot" aria-hidden="true"></span>
-								{:else}
-									<span class="tnum" style="font-size:0.75rem;font-weight:700">
-										{mealScrimLabel(m, store.items)}
-									</span>
-								{/if}
-							</div>
-							<span class="slot-label">{m.label}</span>
-						</button>
-					{/each}
-				</div>
+				{@render mealTiles()}
 			</section>
 
 			<section class="w-card" aria-label="선택한 식사 상태 카드" data-fb="P1 · 선택한 식사 상태 및 액션 카드">
-				{#if focused.status === 'analyzed'}
-					<div style="display:grid;gap:10px">
-						<div class="card-head">
-							<div class="wrap" style="flex:1 1 160px">
-								<h2 class="card-title wrap">{focused.label} · {focused.title}</h2>
-								<span class="card-sub tnum">
-									{focused.time} · {focused.tags} · 점수 {focused.score}/4 ·
-									{formatNum(mealKcal(focused, store.items))} kcal
-								</span>
-							</div>
-							<button
-								type="button"
-								class="t-mini-btn soft"
-								style="flex-shrink:0"
-								onclick={() => store.openMealDetail(focused.key)}
-							>
-								{store.role === 'trainer'
-									? '상세 · 댓글'
-									: store.canEditDay()
-										? '상세 · 정정'
-										: '상세 · 댓글'}
-							</button>
-						</div>
-					</div>
-				{:else if focused.status === 'needs_confirmation'}
-					<div class="calm-card">
-						<div class="wrap" style="flex:1 1 170px">
-							<strong style="display:block;font-size:0.875rem">
-								{focused.label} 사진 확인이 필요해요
-							</strong>
-							<span style="font-size:0.8125rem">음식 사진이 맞다면 바로 영양을 계산합니다.</span>
-						</div>
-						{#if store.canAnalyzeDay()}
-							<button
-								type="button"
-								class="soft-cta"
-								onclick={() => store.confirmMeal(focused.key)}
-							>
-								음식 맞아요
-							</button>
-						{/if}
-					</div>
-				{:else if focused.status === 'queued'}
-					<div style="display:flex;align-items:center;gap:8px;font-size:0.875rem;color:var(--ink-2)">
-						<span class="pulse-dot" aria-hidden="true"></span>
-						<span>{focused.label} 영양 계산 중 · 보통 15분 이내 완료</span>
-					</div>
-				{:else if focused.status === 'failed'}
-					<div class="err-card">
-						<div class="wrap" style="flex:1 1 170px">
-							<strong style="display:block;font-size:0.875rem">
-								{focused.label} 분석에 실패했어요
-							</strong>
-							<span style="font-size:0.8125rem">
-								일시적인 연결 오류로 계산하지 못했어요. 잠시 후 다시 시도해 주세요.
-							</span>
-						</div>
-						{#if store.canAnalyzeDay()}
-							<button
-								type="button"
-								class="t-mini-btn err"
-								onclick={() => store.retryMeal(focused.key)}
-							>
-								다시 시도
-							</button>
-						{/if}
-					</div>
-				{:else if focused.status === 'budget_hold'}
-					<div class="calm-card">
-						<div class="wrap">
-							<strong style="display:block;font-size:0.875rem">
-								{focused.label} · 한도 도달 대기
-							</strong>
-							<span style="font-size:0.8125rem">
-								이번 달 자동 분석 한도에 도달해 다음 달 1일부터 자동으로 이어서 계산됩니다.
-							</span>
-						</div>
-					</div>
-				{:else}
-					<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-						<span class="card-sub wrap">
-							{store.canAnalyzeDay()
-								? `${focused.label} 사진 또는 설명으로 기록하세요. 안 먹었으면 비워두면 됩니다.`
-								: `${focused.label} 기록이 없습니다.`}
-						</span>
-						{#if store.canAnalyzeDay()}
-							<button
-								type="button"
-								class="t-mini-btn soft"
-								onclick={() => store.openUploadFor(focused.key)}
-							>
-								기록하기
-							</button>
-						{/if}
-					</div>
-				{/if}
-
-				{#if focused.comments.length > 0}
-					<div style="display:grid;gap:8px;padding-top:4px;border-top:1px solid var(--hairline)">
-						<div class="card-head">
-							<span class="card-sub tnum" style="font-weight:700;color:var(--ink-2)">
-								대화 {focused.comments.length}건
-							</span>
-							<button
-								type="button"
-								class="text-btn"
-								style="color:var(--accent);font-size:0.8125rem"
-								onclick={() => store.openMealDetail(focused.key)}
-							>
-								전체 보기 · 답글 ›
-							</button>
-						</div>
-						{#each focused.comments.slice(-2) as c (c.id)}
-							<div class="comment-bubble {c.isTrainer ? 'is-trainer' : ''}">
-								<div style="display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:0.75rem">
-									<strong class="wrap">{c.author}</strong>
-									<span style="color:var(--ink-3);flex-shrink:0" class="tnum">{c.time}</span>
-								</div>
-								<p class="wrap" style="color:var(--ink-2)">{c.body}</p>
-							</div>
-						{/each}
-					</div>
-				{/if}
+				{@render focusedMealBlock()}
 			</section>
 		</div>
-	{:else if combo === 'P2'}
+	{:else if combo === 'P10'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" data-fb="P2 · 오늘 섭취 비율 카드 (3색 바)">
-				<div class="kcal-hero-row tnum">
-					<div>
-						<span class="kcal-big">{formatNum(store.todayKcal())}</span>
-						<span class="kcal-goal"> / {formatNum(store.targets.kcal)} kcal</span>
-					</div>
-					<span class="card-sub" style="color:var(--accent);font-weight:700">
-						{Math.round((store.todayKcal() / store.targets.kcal) * 100)}%
-					</span>
-				</div>
-				<div class="ratio-bar">
-					{#if store.todayKcal() > 0}
-						<div style="display:flex;gap:2px;width:100%">
-							<div style="width:{store.macroPct('carb')}%;background:var(--macro-carb)"></div>
-							<div style="width:{store.macroPct('prot')}%;background:var(--macro-prot)"></div>
-							<div style="width:{store.macroPct('fat')}%;background:var(--macro-fat)"></div>
-						</div>
-					{/if}
-				</div>
-				<div class="ratio-legend tnum">
-					<span class="legend-item">
-						<span class="legend-dot" style="background:var(--macro-carb)"></span>탄 {store.todayCarb()}g
-					</span>
-					<span class="legend-item">
-						<span class="legend-dot" style="background:var(--macro-prot)"></span>단 {store.todayProt()}g
-					</span>
-					<span class="legend-item">
-						<span class="legend-dot" style="background:var(--macro-fat)"></span>지 {store.todayFat()}g
-					</span>
-				</div>
-			</section>
-			<section class="w-card" data-fb="P2 · 토스 ListRow 4식사 카드">
+			<IntakeRingsCard {store} />
+
+			<section class="w-card" aria-label="오늘 식사와 선택한 식사" data-fb="P10 · 식사 타일+선택 식사 통합 카드">
 				<div class="card-head">
 					<h2 class="card-title">오늘 식사</h2>
 					<span class="card-sub tnum">{store.todaySummaryLine()}</span>
 				</div>
-				<div class="toss-rows">
-					{#each store.meals as m (m.key)}
-						<div class="toss-row">
-							{#if hasMealPhoto(m)}
-								<img class="thumb-48" src={m.img} alt={m.label} />
-							{:else}
-								<div class="thumb-empty">{m.status === 'analyzed' ? '글 기록' : m.label}</div>
-							{/if}
-							<div class="toss-mid">
-								<span class="toss-val tnum trunc" title={mealHeadline(m, store.items)}>
-									{mealHeadline(m, store.items)}
-								</span>
-								<span class="toss-lbl trunc" title={mealSubline(m)}>{mealSubline(m)}</span>
-							</div>
-							<div style="display:flex;gap:4px;flex-shrink:0">
-								{#if m.status === 'analyzed'}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										onclick={() => store.openMealDetail(m.key)}
-									>
-										{m.comments.length ? `댓글 ${m.comments.length}` : '상세'}
-									</button>
-								{:else if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-									<button type="button" class="t-mini-btn soft" onclick={() => store.confirmMeal(m.key)}>
-										맞아요
-									</button>
-								{:else if m.status === 'failed' && store.canAnalyzeDay()}
-									<button type="button" class="t-mini-btn err" onclick={() => store.retryMeal(m.key)}>
-										재시도
-									</button>
-								{:else if m.status === 'queued'}
-									<button type="button" class="t-mini-btn" onclick={() => store.openMealDetail(m.key)}>
-										{m.comments.length ? `댓글 ${m.comments.length}` : '대기'}
-									</button>
-								{:else if m.status === 'budget_hold'}
-									<span class="status-chip warn">보류</span>
-								{:else if m.status === 'empty' && store.canAnalyzeDay()}
-									<button type="button" class="t-mini-btn soft" onclick={() => store.openUploadFor(m.key)}>
-										올리기
-									</button>
-								{/if}
-							</div>
-						</div>
-					{/each}
+				{@render mealTiles()}
+				<div class="merged-focus">
+					{@render focusedMealBlock()}
 				</div>
 			</section>
 		</div>
-	{:else if combo === 'P3'}
+	{:else if combo === 'P3' || combo === 'P11'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px">
-			<section class="w-card" style="padding:10px 12px" data-fb="P3 · 밀리그램 요약 띠">
-				<div class="kcal-hero-row tnum">
-					<div>
-						<span class="kcal-big" style="font-size:1.25rem">{formatNum(store.todayKcal())}</span>
-						<span class="kcal-goal"> / {formatNum(store.targets.kcal)} kcal</span>
-					</div>
-					<span class="card-sub">{store.todaySummaryLine()}</span>
-				</div>
-			</section>
-			{#each store.meals as m (m.key)}
-				<article class="w-card" style="padding:12px" data-fb="P3 · 밀리그램 식사 카드">
-					<div class="mg-row">
-						{#if hasMealPhoto(m)}
-							<img class="thumb-76" src={m.img} alt={m.label} />
-						{:else}
-							<div class="thumb-76-empty">{m.status === 'analyzed' ? '글 기록' : m.label}</div>
-						{/if}
-						<div style="min-width:0;display:grid;gap:4px">
-							<div class="card-head" style="gap:4px">
-								<span style="font-size:0.875rem;font-weight:700">
-									{m.label}
-									<span class="card-sub tnum" style="font-weight:400"> {m.time}</span>
-								</span>
-								{#if m.status === 'analyzed'}
-									<button
-										type="button"
-										class="text-btn tnum"
-										style="color:var(--accent);padding:0 4px"
-										onclick={() => store.openMealDetail(m.key)}
-									>
-										{formatNum(mealKcal(m, store.items))} kcal ›
-									</button>
-								{:else}
-									<span class="status-chip {mealStatusKind(m)}">
-										{mealStatusLabel(m, store.items)}
-									</span>
-								{/if}
-							</div>
-							{#if m.status === 'analyzed'}
-								<div style="display:grid;gap:4px">
-									<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0">
-										<p class="wrap" style="flex:1 1 auto;font-size:0.8125rem;color:var(--ink-1);font-weight:700">
-											{m.title}
-										</p>
-										{#if m.comments.length > 0}
-											<button
-												type="button"
-												class="t-mini-btn soft"
-												style="flex-shrink:0"
-												onclick={() => store.openMealDetail(m.key)}
-											>
-												댓글 {m.comments.length}
-											</button>
-										{/if}
-									</div>
-									<div class="mg-chips tnum">
-										<span class="mg-chip">탄 {m.carb}g</span>
-										<span class="mg-chip">단 {mealProt(m, store.items)}g</span>
-										<span class="mg-chip">지 {m.fat}g</span>
-									</div>
-								</div>
-							{:else}
-								<div style="display:grid;gap:6px">
-									<span class="card-sub wrap" style="font-size:0.75rem">{mealSubline(m)}</span>
-									<div style="display:flex;gap:8px;flex-wrap:wrap">
-										{#if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-											<button type="button" class="t-mini-btn soft" onclick={() => store.confirmMeal(m.key)}>
-												음식 맞아요
-											</button>
-										{/if}
-										{#if m.status === 'failed' && store.canAnalyzeDay()}
-											<button type="button" class="t-mini-btn err" onclick={() => store.retryMeal(m.key)}>
-												다시 시도
-											</button>
-										{/if}
-										{#if m.status === 'empty' && store.canAnalyzeDay()}
-											<button type="button" class="t-mini-btn soft" onclick={() => store.openUploadFor(m.key)}>
-												기록하기
-											</button>
-										{/if}
-										{#if m.comments.length > 0}
-											<button type="button" class="t-mini-btn soft" onclick={() => store.openMealDetail(m.key)}>
-												댓글 {m.comments.length}
-											</button>
-										{/if}
-									</div>
-								</div>
-							{/if}
-						</div>
-					</div>
-				</article>
-			{/each}
+			{#if combo === 'P3'}
+				<RemainingKcalHero {store} macros="progress" fb="P3 · 남은 열량 헤드라인" />
+			{:else}
+				<IntakeRingsCard {store} />
+			{/if}
+			{@render mgFeed()}
 		</div>
 	{:else if combo === 'P4'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" data-fb="P4 · 4장 가로 포토 스트립 카드">
+			<section class="w-card" data-fb="P4 · 포토 스트립+선택 식사 통합 카드">
 				<div class="card-head">
 					<div class="wrap" style="flex:1 1 160px">
 						<span class="card-sub trunc" style="display:block" title="오늘 · {store.activeMemberObj().name}">
@@ -517,64 +300,9 @@ function tapTile(meal: Meal): void {
 					</div>
 					<span class="status-chip need tnum">{store.todaySummaryLine()}</span>
 				</div>
-				<div class="tiles-4">
-					{#each store.meals as m (m.key)}
-						<button
-							type="button"
-							class="slot-tile-btn"
-							aria-current={store.p1Focus === m.key}
-							onclick={() => tapTile(m)}
-						>
-							<div class="slot-square" style="color:var(--ink-2)">
-								{#if hasMealPhoto(m)}
-									<img src={m.img} alt={m.label} />
-									<span class="slot-scrim tnum">{mealScrimLabel(m, store.items)}</span>
-								{:else if m.status === 'empty'}
-									<Plus size={20} strokeWidth={2} aria-hidden="true" />
-								{:else}
-									<span style="font-size:0.75rem;font-weight:700">
-										{mealScrimLabel(m, store.items)}
-									</span>
-								{/if}
-							</div>
-							<span class="slot-label">{m.label}</span>
-						</button>
-					{/each}
-				</div>
-			</section>
-			<section class="w-card" data-fb="P4 · 식사별 할 일 및 피드백">
-				<div class="card-head">
-					<h2 class="card-title">{focused.label} 상태</h2>
-					<span class="status-chip {mealStatusKind(focused)}">
-						{mealStatusLabel(focused, store.items)}
-					</span>
-				</div>
-				<p class="card-sub wrap">{mealSubline(focused)}</p>
-				<div style="display:flex;gap:6px;flex-wrap:wrap">
-					{#if focused.status === 'analyzed' || focused.comments.length > 0}
-						<button
-							type="button"
-							class="t-mini-btn soft"
-							onclick={() => store.openMealDetail(focused.key)}
-						>
-							상세 · 댓글 {focused.comments.length}
-						</button>
-					{/if}
-					{#if focused.status === 'needs_confirmation' && store.canAnalyzeDay()}
-						<button type="button" class="t-mini-btn soft" onclick={() => store.confirmMeal(focused.key)}>
-							음식 맞아요
-						</button>
-					{/if}
-					{#if focused.status === 'failed' && store.canAnalyzeDay()}
-						<button type="button" class="t-mini-btn err" onclick={() => store.retryMeal(focused.key)}>
-							다시 시도
-						</button>
-					{/if}
-					{#if focused.status === 'empty' && store.canAnalyzeDay()}
-						<button type="button" class="t-mini-btn soft" onclick={() => store.openUploadFor(focused.key)}>
-							기록하기
-						</button>
-					{/if}
+				{@render mealTiles()}
+				<div class="merged-focus" data-fb="P4 · 식사별 할 일 및 피드백">
+					<SelectedMealSummary {store} meal={focused} />
 				</div>
 			</section>
 			{#if store.mealsWithComments().length > 0}
@@ -610,183 +338,25 @@ function tapTile(meal: Meal): void {
 				</section>
 			{/if}
 		</div>
-	{:else if combo === 'P5'}
-		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" data-fb="P5 · 잔여 칼로리 게이지 카드">
-				<div class="card-head">
-					<span class="card-sub">남은 섭취 여유</span>
-					<span class="card-sub tnum">목표 {formatNum(store.targets.kcal)} kcal</span>
-				</div>
-				<div class="kcal-hero-row tnum">
-					<span class="kcal-big" style="color:var(--accent)">
-						{formatNum(Math.max(0, store.targets.kcal - store.todayKcal()))} kcal
-					</span>
-					<span class="card-sub">현재 {formatNum(store.todayKcal())} kcal</span>
-				</div>
-				<div class="ratio-bar" style="height:12px">
-					<div
-						style="width:{Math.min(100, Math.round((store.todayKcal() / store.targets.kcal) * 100))}%;background:var(--accent)"
-					></div>
-				</div>
-				<div class="bento-2 tnum" style="font-size:0.8125rem">
-					<div class="bento-tile">
-						<span class="card-sub">단백질 진행</span>
-						<strong>{store.todayProt()} / {store.targets.protein}g</strong>
-					</div>
-					<div class="bento-tile">
-						<span class="card-sub">기록 현황</span>
-						<strong>{store.todaySummaryLine()}</strong>
-					</div>
-				</div>
-			</section>
-			<section class="w-card" data-fb="P5 · 4식사 진행 목록">
-				{#each store.meals as m (m.key)}
-					<div class="food-edit-row">
-						<div class="wrap" style="flex:1 1 auto">
-							<strong class="wrap" style="display:block">{m.label}{m.status === 'analyzed' ? ` · ${m.title}` : ''}</strong>
-							<span class="card-sub" style="display:block">{mealSubline(m)}</span>
-						</div>
-						<div style="display:flex;gap:6px;flex-shrink:0">
-							{#if m.status === 'analyzed'}
-								<button type="button" class="t-mini-btn soft" onclick={() => store.openMealDetail(m.key)}>
-									{formatNum(mealKcal(m, store.items))} kcal{m.comments.length ? ` · 댓글 ${m.comments.length}` : ' ›'}
-								</button>
-							{:else if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-								<button type="button" class="t-mini-btn soft" onclick={() => store.confirmMeal(m.key)}>
-									맞아요
-								</button>
-							{:else if m.status === 'failed' && store.canAnalyzeDay()}
-								<button type="button" class="t-mini-btn err" onclick={() => store.retryMeal(m.key)}>
-									재시도
-								</button>
-							{:else if m.status === 'empty' && store.canAnalyzeDay()}
-								<button type="button" class="t-mini-btn soft" onclick={() => store.openUploadFor(m.key)}>
-									올리기
-								</button>
-							{:else}
-								<span class="status-chip {mealStatusKind(m)}">
-									{mealStatusLabel(m, store.items)}
-								</span>
-							{/if}
-						</div>
-					</div>
-				{/each}
-			</section>
-		</div>
-	{:else if combo === 'P6'}
-		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" data-fb="P6 · 2x2 Bento KPI 타일">
-				<div class="bento-2 tnum">
-					<div class="bento-tile">
-						<span class="card-sub">오늘 열량</span>
-						<strong style="font-size:1.25rem">{formatNum(store.todayKcal())} kcal</strong>
-					</div>
-					<div class="bento-tile">
-						<span class="card-sub">단백질</span>
-						<strong style="font-size:1.25rem;color:var(--macro-prot)">{store.todayProt()}g</strong>
-					</div>
-					<div class="bento-tile">
-						<span class="card-sub">완료 식사</span>
-						<strong style="font-size:1.25rem;color:var(--accent)">
-							{store.analyzedCount()} / 4
-						</strong>
-					</div>
-					<div class="bento-tile">
-						<span class="card-sub">대기·확인</span>
-						<strong style="font-size:1.25rem">{store.pendingCount()}건</strong>
-					</div>
-				</div>
-			</section>
-			<section class="w-card" data-fb="P6 · 4식사 상태 매트릭스">
-				<h2 class="card-title">식사 매트릭스</h2>
-				<div class="bento-2">
-					{#each store.meals as m (m.key)}
-						<div class="bento-tile" style="justify-content:space-between;gap:8px">
-							<span class="status-chip {mealStatusKind(m)}" style="width:fit-content">
-								{m.label} · {mealStatusLabel(m, store.items)}
-							</span>
-							<strong class="tnum wrap" style="font-size:0.875rem">
-								{m.status === 'analyzed'
-									? `${formatNum(mealKcal(m, store.items))} kcal`
-									: m.status === 'empty'
-										? '아직 미기록'
-										: mealHeadline(m, store.items)}
-							</strong>
-							<div style="display:flex;gap:4px;flex-wrap:wrap">
-								{#if m.status === 'analyzed' || m.comments.length > 0}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.openMealDetail(m.key)}
-									>
-										{m.comments.length ? `댓글 ${m.comments.length}` : '열기'}
-									</button>
-								{/if}
-								{#if m.status === 'empty' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.openUploadFor(m.key)}
-									>
-										올리기
-									</button>
-								{/if}
-								{#if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.confirmMeal(m.key)}
-									>
-										확인
-									</button>
-								{/if}
-								{#if m.status === 'failed' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn err"
-										style="padding:0 12px"
-										onclick={() => store.retryMeal(m.key)}
-									>
-										재시도
-									</button>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
-			</section>
-		</div>
 	{:else if combo === 'P7'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" style="padding:14px 18px" data-fb="P7 · 에디토리얼 하루 요약">
-				<div class="kcal-hero-row tnum">
-					<div>
-						<span class="kcal-big" style="font-size:1.375rem">{formatNum(store.todayKcal())}</span>
-						<span class="kcal-goal"> / {formatNum(store.targets.kcal)} kcal</span>
-					</div>
-					<span class="card-sub">{store.todaySummaryLine()}</span>
-				</div>
-				<div class="ratio-bar" style="height:6px">
-					<div
-						style="width:{Math.min(100, Math.round((store.todayKcal() / store.targets.kcal) * 100))}%;background:var(--accent)"
-					></div>
-				</div>
-			</section>
+			<RemainingKcalHero {store} macros="progress" fb="P7 · 남은 열량 헤드라인" />
 			{#each store.meals as m (m.key)}
 				<article class="w-card" data-fb="P7 · 에디토리얼 식사 포토 카드">
 					<div class="card-head">
 						<span class="card-sub tnum">
 							<strong style="color:var(--ink-1)">{m.label}</strong> · {m.time}
 						</span>
-						<span class="status-chip {mealStatusKind(m)}">
-							{mealStatusLabel(m, store.items)}
-						</span>
+						{#if m.status === 'needs_confirmation'}
+							<ConfirmBadge />
+						{:else}
+							<span class="status-chip {mealStatusKind(m)}">
+								{mealStatusLabel(m, store.items)}
+							</span>
+						{/if}
 					</div>
 					{#if hasMealPhoto(m)}
-						<img class="detail-photo" src={m.img} alt="{m.label} 사진" />
+						<MealPhotoGallery photos={m.photos} label={m.label} />
 					{/if}
 					{#if m.status === 'analyzed'}
 						<div style="display:grid;gap:6px">
@@ -794,7 +364,7 @@ function tapTile(meal: Meal): void {
 								<div class="wrap" style="flex:1 1 160px">
 									<h2 class="card-title wrap" style="font-size:1.0625rem">{m.title}</h2>
 									<span class="card-sub tnum">
-										{m.tags} · 탄 {m.carb}g · 단 {mealProt(m, store.items)}g · 지 {m.fat}g
+										{foodTagsLabel(m.foodTags)} · <PlaceText place={effectivePlace(m)} /> · 탄 {m.carb}g · 단 {mealProt(m, store.items)}g · 지 {m.fat}g
 									</span>
 								</div>
 								<button
@@ -807,13 +377,15 @@ function tapTile(meal: Meal): void {
 								</button>
 							</div>
 						</div>
+					{:else if m.status === 'needs_confirmation'}
+						<ConfirmCueRow {store} meal={m} />
 					{:else}
 						<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
 							<span class="card-sub wrap">{mealSubline(m)}</span>
 							<div style="display:flex;gap:6px;flex-wrap:wrap">
-								{#if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-									<button type="button" class="t-mini-btn soft" onclick={() => store.confirmMeal(m.key)}>
-										음식 맞아요
+								{#if m.status !== 'empty'}
+									<button type="button" class="t-mini-btn" onclick={() => store.openMealDetail(m.key)}>
+										상세 보기
 									</button>
 								{/if}
 								{#if m.status === 'failed' && store.canAnalyzeDay()}
@@ -821,8 +393,13 @@ function tapTile(meal: Meal): void {
 										다시 시도
 									</button>
 								{/if}
-								{#if m.status === 'empty' && store.canAnalyzeDay()}
-									<button type="button" class="t-mini-btn soft" onclick={() => store.openUploadFor(m.key)}>
+								{#if m.status === 'empty'}
+									<button
+										type="button"
+										class="t-mini-btn soft"
+										aria-disabled={uploadBlock ? 'true' : undefined}
+										onclick={() => startUpload(m.key)}
+									>
 										기록하기
 									</button>
 								{/if}
@@ -851,83 +428,77 @@ function tapTile(meal: Meal): void {
 				</article>
 			{/each}
 		</div>
-	{:else}
+	{:else if combo === 'P9'}
 		<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-			<section class="w-card" style="padding:12px 16px" data-fb="P8 · 포켓 원스크린 4식사 요약">
+			<RemainingKcalHero {store} macros="goal" fb="P9 · 토스 클린 남은 열량 헤드라인" />
+
+			<section class="w-card toss-list" aria-label="오늘 먹은 식사" data-fb="P9 · 토스 클린 사진 우선 식사 목록">
 				<div class="card-head">
-					<div>
-						<strong class="kcal-big tnum" style="font-size:1.375rem">
-							{formatNum(store.todayKcal())} kcal
-						</strong>
-						<span class="card-sub tnum"> / {formatNum(store.targets.kcal)}</span>
-					</div>
-					<span class="status-chip need tnum">
-						단백 {store.todayProt()}g · {store.analyzedCount()}/4
-					</span>
+					<h2 class="card-title">오늘 먹은 식사</h2>
+					<span class="card-sub tnum">완료 {store.analyzedCount()}건</span>
 				</div>
-				<div class="ratio-bar" style="height:8px">
-					{#if store.todayKcal() > 0}
-						<div style="display:flex;gap:2px;width:100%">
-							<div style="width:{store.macroPct('carb')}%;background:var(--macro-carb)"></div>
-							<div style="width:{store.macroPct('prot')}%;background:var(--macro-prot)"></div>
-							<div style="width:{store.macroPct('fat')}%;background:var(--macro-fat)"></div>
-						</div>
-					{/if}
-				</div>
-				<div style="display:grid;gap:8px">
+				<div style="display:grid;grid-template-columns:minmax(0,1fr)">
 					{#each store.meals as m (m.key)}
-						<div
-							style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--tile);min-width:0"
-						>
-							<span class="wrap" style="font-size:0.875rem;flex:1 1 auto">
-								<strong>{m.label}</strong> · {mealStatusLabel(m, store.items)}
-								{#if m.comments.length > 0}
-									<span class="card-sub tnum"> · 댓글 {m.comments.length}</span>
-								{/if}
-							</span>
-							<div style="display:flex;gap:4px;flex-shrink:0">
-								{#if m.status === 'analyzed' || m.comments.length > 0}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.openMealDetail(m.key)}
-									>
-										상세
-									</button>
-								{/if}
-								{#if m.status === 'empty' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.openUploadFor(m.key)}
-									>
-										+ 기록
-									</button>
-								{/if}
-								{#if m.status === 'needs_confirmation' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn soft"
-										style="padding:0 12px"
-										onclick={() => store.confirmMeal(m.key)}
-									>
-										확인
-									</button>
-								{/if}
+						{#if m.status === 'empty'}
+							<button
+								type="button"
+								class="toss-meal-item"
+								aria-disabled={uploadBlock ? 'true' : undefined}
+								onclick={() => startUpload(m.key)}
+							>
+								<span class="toss-thumb toss-thumb-empty" aria-hidden="true">
+									<Plus size={22} strokeWidth={2} />
+								</span>
+								<span class="toss-meal-text">
+									<span class="toss-meal-title">{m.label}</span>
+									<span class="toss-meal-sub">{uploadBlock ? '기록 없음' : '사진이나 설명으로 기록하기'}</span>
+								</span>
+								<span class="toss-meal-cta">기록</span>
+							</button>
+						{:else}
+							<div>
+								<button type="button" class="toss-meal-item" onclick={() => store.openMealDetail(m.key)}>
+									{#if hasMealPhoto(m)}
+										<img class="toss-thumb" src={m.photos[0]} alt="" />
+									{:else}
+										<span class="toss-thumb toss-thumb-empty" style="font-size:0.8125rem" aria-hidden="true">
+											{m.label}
+										</span>
+									{/if}
+									<span class="toss-meal-text">
+										<span class="toss-meal-row">
+											<span class="toss-meal-title trunc" title={m.title}>{m.title}</span>
+											{#if m.status === 'needs_confirmation'}
+												<ConfirmBadge />
+											{/if}
+											<span class="toss-meal-status" style="color:{P9_STATUS_INK[mealStatusKind(m)]}">
+												{#if m.status === 'queued'}
+													<span class="pulse-dot" aria-hidden="true"></span>
+												{/if}
+												{mealStatusLabel(m, store.items)}
+											</span>
+										</span>
+										<span class="toss-meal-sub tnum wrap">
+											{m.label} · {m.time}{m.status === 'analyzed'
+												? ` · 단백질 ${mealProt(m, store.items)}g`
+												: ''}{m.comments.length ? ` · 댓글 ${m.comments.length}` : ''}
+										</span>
+									</span>
+								</button>
 								{#if m.status === 'failed' && store.canAnalyzeDay()}
-									<button
-										type="button"
-										class="t-mini-btn err"
-										style="padding:0 12px"
-										onclick={() => store.retryMeal(m.key)}
-									>
-										재시도
-									</button>
+									<div class="toss-inline-act">
+										<button
+											type="button"
+											class="text-btn"
+											style="color:var(--error-ink)"
+											onclick={() => store.retryMeal(m.key)}
+										>
+											다시 시도
+										</button>
+									</div>
 								{/if}
 							</div>
-						</div>
+						{/if}
 					{/each}
 				</div>
 			</section>
@@ -936,74 +507,19 @@ function tapTile(meal: Meal): void {
 </div>
 
 <style>
-	.readonly-banner {
-		background: var(--tile);
-		color: var(--ink-2);
-		border-radius: 12px;
-		padding: 8px 12px;
-		font-size: 0.8125rem;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
+	.merged-focus {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 8px;
-		flex-wrap: wrap;
-	}
-	.week-today-pill {
-		position: relative;
-		height: 24px;
-		padding: 0 10px;
-		border: 0;
-		border-radius: 999px;
-		font-size: 0.75rem;
-		font-weight: 700;
-		cursor: pointer;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		white-space: nowrap;
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-	.week-today-pill::after {
-		content: "";
-		position: absolute;
-		inset: -10px -4px;
-	}
-	.rings-grid {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 6px;
-	}
-	@media (max-width: 330px) {
-		.rings-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-	.ring-cell {
-		display: grid;
-		justify-items: center;
-		gap: 4px;
-		text-align: center;
+		padding-top: 12px;
+		margin-top: 4px;
+		border-top: 1px solid var(--hairline);
 		min-width: 0;
 	}
-	.ring-wrap {
+	.mg-thumb {
 		position: relative;
-		width: 52px;
-		height: 52px;
-	}
-	.ring-pct {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.75rem;
-		font-weight: 700;
-		color: var(--ink-1);
-	}
-	.ring-name {
-		font-size: 0.75rem;
-		color: var(--ink-2);
+		display: block;
+		width: 68px;
 	}
 	.tiles-4 {
 		display: grid;
@@ -1066,70 +582,6 @@ function tapTile(meal: Meal): void {
 		color: var(--accent);
 		font-weight: 700;
 	}
-	.bento-2 {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
-	}
-	.bento-tile {
-		background: var(--tile);
-		border-radius: 12px;
-		padding: 12px;
-		display: grid;
-		gap: 4px;
-		min-width: 0;
-	}
-	.toss-rows {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 4px;
-		margin: 0 -4px;
-	}
-	.toss-row {
-		display: grid;
-		grid-template-columns: 44px minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 8px;
-		padding: 6px 4px;
-		border-radius: 8px;
-		min-width: 0;
-	}
-	.thumb-48 {
-		width: 44px;
-		height: 44px;
-		border-radius: 8px;
-		object-fit: cover;
-		display: block;
-		background: var(--tile);
-	}
-	.thumb-empty {
-		width: 44px;
-		height: 44px;
-		border-radius: 8px;
-		background: var(--tile);
-		color: var(--ink-2);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.75rem;
-		font-weight: 700;
-	}
-	.toss-mid {
-		min-width: 0;
-		display: grid;
-		gap: 2px;
-	}
-	.toss-val {
-		font-size: 0.875rem;
-		font-weight: 700;
-		color: var(--ink-1);
-		line-height: 1.3;
-	}
-	.toss-lbl {
-		font-size: 0.75rem;
-		color: var(--ink-2);
-		line-height: 1.3;
-	}
 	.mg-row {
 		display: grid;
 		grid-template-columns: 68px minmax(0, 1fr);
@@ -1177,12 +629,102 @@ function tapTile(meal: Meal): void {
 		font-size: 0.75rem;
 		font-weight: 700;
 	}
-	.detail-photo {
-		display: block;
+	.tile-badge {
+		position: absolute;
+		top: 4px;
+		left: 4px;
+		z-index: 1;
+	}
+	.photo-count {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		min-width: 18px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background: rgba(16, 18, 20, 0.72);
+		color: #ffffff;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		line-height: 18px;
+		text-align: center;
+	}
+	.toss-list {
+		padding: 16px 20px 8px;
+	}
+	.toss-meal-item {
 		width: 100%;
-		aspect-ratio: 16 / 10;
+		min-height: 44px;
+		padding: 10px 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		min-width: 0;
+	}
+	button.toss-meal-item {
+		cursor: pointer;
+	}
+	.toss-thumb {
+		width: 56px;
+		height: 56px;
+		border-radius: 14px;
 		object-fit: cover;
-		border-radius: 12px;
+		flex-shrink: 0;
+		display: block;
 		background: var(--tile);
+	}
+	.toss-thumb-empty {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--ink-3);
+		font-weight: 700;
+	}
+	.toss-meal-text {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: grid;
+		gap: 2px;
+	}
+	.toss-meal-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		min-width: 0;
+	}
+	.toss-meal-title {
+		font-size: 1rem;
+		font-weight: 600;
+		color: var(--ink-1);
+	}
+	.toss-meal-status {
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 0.8125rem;
+		font-weight: 700;
+	}
+	.toss-meal-sub {
+		font-size: 0.8125rem;
+		color: var(--ink-3);
+	}
+	.toss-meal-cta {
+		flex-shrink: 0;
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--accent);
+	}
+	.toss-inline-act {
+		padding: 0 0 8px 70px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 	}
 </style>

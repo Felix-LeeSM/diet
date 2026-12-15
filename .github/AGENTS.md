@@ -10,7 +10,8 @@ tags: [agent-guide, github, ci]
 GitHub Actions should call `scripts/ci/*` instead of duplicating check logic.
 CI is the required project gate; do not depend on local git hooks.
 
-Planned workflows (`docs/plans/diet-mvp.md`, milestone M1 and M3):
+Planned workflows (`docs/plans/diet-mvp/milestones.md#m1` and
+`docs/plans/diet-mvp/milestones.md#m3`):
 
 - PR checks (`.github/workflows/ci.yml`, in place): `scripts/ci/all.sh`, which
   runs shellcheck, golangci-lint and `go test ./...`, and web `pnpm check`,
@@ -28,8 +29,13 @@ Secrets and variables:
 - Production secrets live only in the `production` Environment of
   `Felix-LeeSM/diet`: `GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `DOCKERHUB_TOKEN`,
   `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `BACKUP_S3_ACCESS_KEY_ID`,
-  `BACKUP_S3_SECRET_ACCESS_KEY`. Non-secret variables there: `S3_ENDPOINT`,
+  `BACKUP_S3_SECRET_ACCESS_KEY`, `OAUTH_GOOGLE_CLIENT_ID`,
+  `OAUTH_GOOGLE_CLIENT_SECRET`, `OAUTH_KAKAO_CLIENT_ID`,
+  `OAUTH_KAKAO_CLIENT_SECRET`. Non-secret variables there: `S3_ENDPOINT`,
   `S3_REGION`, `S3_PHOTOS_BUCKET`, `S3_BACKUPS_BUCKET`.
+- The `local` Environment holds only the local OAuth clients under the same
+  four `OAUTH_*` names; `.env.example` lists every key a developer copies into
+  `.env.local`.
 - `DOCKERHUB_TOKEN` is a Docker Hub "Repo Read & Write" personal token for the
   `haradwaith` account; it can push to every `haradwaith/*` repository,
   including Flick's images. Read it only in the image publish job.
@@ -42,5 +48,5 @@ Repository policy:
   the default.
 - The review gate is manual until `scripts/ci/review-gate.sh` exists: a PR
   needs a `## diet Subagent Review` comment with `Decision: approve` and the
-  current head SHA before merge (`docs/architecture/agent-workflow.md`,
-  "Review Gate").
+  current head SHA before merge
+  (`docs/architecture/agent-workflow.md#review-gate`).

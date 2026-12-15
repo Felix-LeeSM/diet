@@ -1,4 +1,3 @@
-import cafeLunchImg from '#lib/assets/cafe-lunch.jpg';
 import salmonBowlImg from '#lib/assets/salmon-bowl.jpg';
 import {
 	addDaysIso,
@@ -24,12 +23,20 @@ import {
 	TOAST_SAMPLES
 } from '../domain/fixtures';
 import {
+	acceptedPhotoCount,
 	computeBreakfastKcal,
 	computeBreakfastProt,
 	dayDotClass,
+	estimateAddedFood,
+	isAnalysisPending,
+	latestMealSlot,
 	mealKcal,
+	photoLimit,
+	setItemGrams,
+	setItemKcal,
 	slotBadgeForMeal
 } from '../domain/meals';
+import { isRegisteredModel } from '../domain/models';
 import type {
 	AccountRole,
 	AlertItem,
@@ -37,9 +44,13 @@ import type {
 	CalendarCell,
 	DayMeta,
 	DevReportEntry,
+	FoodTag,
 	HistorySnapshot,
 	Meal,
+	MealEditDraft,
+	MealEditScope,
 	MealItem,
+	MealPlace,
 	MealSlot,
 	MealStatus,
 	MemberSummary,
@@ -57,14 +68,21 @@ import type {
 
 const DEV_STORAGE_KEY = 'diet-proto-dev-reports-v1';
 
-const DEFAULT_SELECTION: SwitcherSelection = {
+// 사용자가 확정한 시안. 다른 시안도 전환기에서 계속 고를 수 있다
+export const DEFAULT_SELECTION: SwitcherSelection = {
 	role: 'R1',
-	combo: 'P1',
-	report: 'D3',
+	combo: 'P10',
+	report: 'D1',
 	tone: 'T1',
-	toast: 'N1',
+	toast: 'N7',
 	safari: 'S1',
-	nav: 'B1'
+	nav: 'B4',
+	pattern2: 'K0',
+	reportPage: 'L5',
+	insight: 'I2',
+	uploadExtra: 'U3',
+	button: 'Q0',
+	detail: 'V2'
 };
 
 function readStoredList<T>(key: string): T[] {
@@ -97,6 +115,11 @@ export class DietStore {
 	role = $state<AccountRole>('trainee');
 	accountRoles = $state<AccountRole[]>(['trainee']);
 	displayName = $state('박지훈');
+	// 역할별 데모 계정의 프로필 사진(blob: URL). 브라우저 안에서만 보여 주고 서버로 보내지 않는다
+	profilePhotos = $state<Partial<Record<AccountRole, string>>>({});
+	// admin 이 고르는 분석 모델. 단가표에 등록된 모델만 받는다
+	analysisModel = $state('gemini-3.8-flash');
+	modelNotice = $state('');
 	trainerViewingMember = $state(false);
 	trainerFilter = $state<'all' | 'need' | 'done'>('all');
 	activeMember = $state('pjh');
@@ -111,15 +134,24 @@ export class DietStore {
 	detailMealKey = $state<MealSlot>('breakfast');
 	uploadSlot = $state<MealSlot>('snack');
 	uploadDraft = $state('');
-	uploadPhotoCount = $state(0);
+	// 시트에 담아 둔 사진. 브라우저 안에서만 blob: URL 로 보여 주고 서버로 보내지 않는다
+	uploadPhotos = $state<{ id: string; url: string }[]>([]);
+	private photoSeq = 0;
+	// 열린 시트가 뒤쪽 알림을 가리므로 한도 안내를 시트 안에도 둔다
+	uploadPhotoNotice = $state('');
 	uploadError = $state('');
+	// 업로드 때 고르는 장소·음주(선택). 비우면 저장 후 자동 추정값을 쓴다
+	uploadPlace = $state<MealPlace | null>(null);
+	uploadAlcohol = $state(false);
 	reportPeriod = $state<'week' | 'month'>('week');
 
 	sheet = $state<SheetKind>(null);
 	sheetDragY = $state(0);
-	editingItem = $state<MealItem | null>(null);
-	newFoodName = $state('');
-	newFoodGrams = $state(100);
+	editingItemId = $state<string | null>(null);
+	// 음식 추가 시트의 여러 줄 입력. 한 번에 제출해 묶음 하나로 계산한다
+	addDrafts = $state<{ id: number; name: string; grams: string }[]>([]);
+	addError = $state('');
+	private addSeq = 0;
 	draft = $state('');
 
 	authView = $state<AuthView>('app');
@@ -141,6 +173,7 @@ export class DietStore {
 
 	toastVisible = $state(false);
 	toastIdx = $state(0);
+	// 화면에 보이는 알림. 연속 도착 중에는 오류가 우선해 가장 최근 알림과 다를 수 있다
 	activeToast = $state<ToastSample>({
 		kind: 'info',
 		title: '',
@@ -148,6 +181,17 @@ export class DietStore {
 		cta: '보기',
 		target: 'detail'
 	});
+	// 화면 낭독기에 읽어 줄 가장 최근 알림과, 보이는 알림 뒤에 쌓인 개수(+N)
+	toastNewest = $state<ToastSample>({
+		kind: 'info',
+		title: '',
+		body: '',
+		cta: '보기',
+		target: 'detail'
+	});
+	toastMore = $state(0);
+	toastNewestSeq = $state(0);
+	toastShownSeq = $state(0);
 
 	targets = $state<Targets>({ kcal: 2000, carb: 220, protein: 130, fat: 60 });
 	items = $state<MealItem[]>(createInitialBreakfastItems());
@@ -157,7 +201,6 @@ export class DietStore {
 	alertsFilter = $state<'all' | AccountRole>('all');
 	members = $state<MemberSummary[]>(STATIC_MEMBERS.map((m) => ({ ...m })));
 
-	navMenuOpen = $state(false);
 	safariCollapsed = $state(false);
 	safariLoading = $state(false);
 	historyStack = $state<HistorySnapshot[]>([]);
@@ -186,11 +229,16 @@ export class DietStore {
 	});
 
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
+	private toastHeld = false;
+	private burstTimers: ReturnType<typeof setTimeout>[] = [];
 	private loadTimer: ReturnType<typeof setTimeout> | null = null;
+	// 프로토타입에서 추가 음식 묶음 계산을 흉내 내는 시간
+	private static readonly ADD_CALC_MS = 1200;
 	private lockScrollSyncUntil = 0;
 
 	constructor() {
 		this.meals = this.dayMeals.d17 ?? [];
+		this.focusLatestMeal();
 		this.devReports = readStoredList<DevReportEntry>(DEV_STORAGE_KEY);
 		if (typeof window !== 'undefined') {
 			const wide = window.innerWidth > 1080;
@@ -213,8 +261,8 @@ export class DietStore {
 		if (axis === 'safari') {
 			this.safariCollapsed = false;
 		}
-		if (axis === 'nav') {
-			this.navMenuOpen = false;
+		if (axis === 'detail') {
+			this.openDetailPreview();
 		}
 		if (axis === 'role') {
 			this.applyRoleCode(code as RoleViewCode, true);
@@ -227,7 +275,20 @@ export class DietStore {
 			this.closeSheet();
 			this.triggerWeekScroll(this.weekIdx, false);
 		}
-		if (axis === 'report') {
+		if (axis === 'uploadExtra') {
+			if (this.authView !== 'app' || this.role !== 'trainee') {
+				this.applyRoleCode('R1', true);
+			}
+			this.navTab = 'today';
+			this.subView = 'main';
+			this.recordHistory();
+			this.openUploadFor('lunch');
+		}
+		// L0 인사이트는 L0 에만 붙으므로 고르면 L0 으로 맞춘다
+		if (axis === 'insight') {
+			this.sel = { ...this.sel, reportPage: 'L0' };
+		}
+		if (axis === 'report' || axis === 'pattern2' || axis === 'reportPage' || axis === 'insight') {
 			if (this.authView !== 'app' || this.role === 'admin') {
 				this.applyRoleCode('R1', false);
 			}
@@ -241,18 +302,27 @@ export class DietStore {
 		}
 	}
 
+	// 상세 구성은 회원의 아침 상세에서 바로 비교한다
+	private openDetailPreview(): void {
+		if (this.authView !== 'app' || this.role !== 'trainee') {
+			this.applyRoleCode('R1', true);
+		}
+		this.closeSheet();
+		this.navTab = 'today';
+		this.detailMealKey = 'breakfast';
+		this.goSubView('detail');
+	}
+
 	applyRoleCode(code: RoleViewCode, forceToday: boolean): void {
 		this.authNotice = '';
 		if (code === 'R5') {
 			this.authView = 'login';
-			this.navMenuOpen = false;
 			return;
 		}
 		if (code === 'R6') {
 			this.authView = 'invite';
 			this.inviteUsed = false;
 			this.inviteExistingLoggedIn = false;
-			this.navMenuOpen = false;
 			return;
 		}
 		this.authView = 'app';
@@ -393,7 +463,6 @@ export class DietStore {
 	}
 
 	safariReload(): void {
-		this.navMenuOpen = false;
 		this.safariCollapsed = false;
 		this.scrollResetSignal += 1;
 		this.pulseSafariLoad();
@@ -455,7 +524,6 @@ export class DietStore {
 
 	private restoreSnapshot(snap: HistorySnapshot): void {
 		this.closeSheet();
-		this.navMenuOpen = false;
 		this.dayMeals[this.selectedDay] = this.meals;
 		this.authView = snap.authView;
 		this.inviteUsed = snap.inviteUsed;
@@ -471,6 +539,7 @@ export class DietStore {
 		this.weeks = buildWeeksWindowEnding(windowEndForIso(idToIso(snap.selectedDay)));
 		this.weekIdx = snap.weekIdx;
 		this.meals = this.ensureDayMeals(snap.selectedDay);
+		this.focusLatestMeal();
 		this.safariCollapsed = false;
 		let code: RoleViewCode = 'R1';
 		if (this.authView === 'login') {
@@ -500,7 +569,6 @@ export class DietStore {
 		const nextTab: NavTab = this.role === 'admin' && tab === 'report' ? 'today' : tab;
 		this.navTab = nextTab;
 		this.subView = 'main';
-		this.navMenuOpen = false;
 		this.safariCollapsed = false;
 		this.scrollResetSignal += 1;
 		this.recordHistory();
@@ -511,7 +579,6 @@ export class DietStore {
 
 	goSubView(view: SubView): void {
 		this.subView = view;
-		this.navMenuOpen = false;
 		this.safariCollapsed = false;
 		this.scrollResetSignal += 1;
 		this.recordHistory();
@@ -569,6 +636,53 @@ export class DietStore {
 		return this.role === 'trainee' && this.canEditDay();
 	}
 
+	// 화면에 보이지만 지금 사용자가 할 수 없는 동작의 이유. null 이면 할 수 있다
+	uploadBlockReason(): string | null {
+		if (!this.canEditDay()) {
+			return '7일이 지난 날짜에는 식사를 올릴 수 없어요';
+		}
+		return this.role === 'trainee' || this.role === 'trainer'
+			? null
+			: '식사 올리기는 회원과 트레이너만 할 수 있어요';
+	}
+
+	correctionBlockReason(): string | null {
+		if (this.role !== 'trainee') {
+			return '숫자·태그 정정은 회원만 할 수 있어요';
+		}
+		return this.canEditDay() ? null : '7일이 지난 기록은 고칠 수 없어요';
+	}
+
+	// 음식 목록·태그 정정: 회원 본인·7일 안 규칙에 더해, 분석이 끝나기 전에는 막는다
+	foodEditBlockReason(): string | null {
+		const base = this.correctionBlockReason();
+		if (base) {
+			return base;
+		}
+		return isAnalysisPending(this.activeDetailMeal().status)
+			? '분석이 끝나면 고칠 수 있어요'
+			: null;
+	}
+
+	// 식사 삭제와 실패한 식사의 설명 수정은 회원 본인만 한다 (decisions.md '기간'·'댓글·분석 권한')
+	traineeOnlyBlockReason(action: string): string | null {
+		if (this.role !== 'trainee') {
+			return `${action}는 회원만 할 수 있어요`;
+		}
+		return this.canEditDay() ? null : '7일이 지난 기록은 고칠 수 없어요';
+	}
+
+	analyzeBlockReason(): string | null {
+		if (!this.canEditDay()) {
+			return '7일이 지난 기록은 다시 분석할 수 없어요';
+		}
+		return this.canAnalyzeDay() ? null : '분석 요청은 회원과 트레이너만 할 수 있어요';
+	}
+
+	showBlocked(reason: string): void {
+		this.showCustomToast({ kind: 'info', title: reason, body: '', cta: '확인', target: 'none' });
+	}
+
 	canAnalyzeDay(): boolean {
 		return (this.role === 'trainee' || this.role === 'trainer') && this.canEditDay();
 	}
@@ -582,6 +696,7 @@ export class DietStore {
 		this.dayMeals = { ...this.dayMeals, [this.selectedDay]: this.meals };
 		this.selectedDay = dayId;
 		this.meals = this.ensureDayMeals(dayId);
+		this.focusLatestMeal();
 		if (typeof weekIndex === 'number') {
 			this.weekIdx = weekIndex;
 		}
@@ -650,7 +765,6 @@ export class DietStore {
 		const [y, m] = parseIsoParts(idToIso(this.selectedDay));
 		this.calYear = y;
 		this.calMonth = m;
-		this.navMenuOpen = false;
 		this.sheetDragY = 0;
 		this.sheet = 'calendar';
 	}
@@ -679,8 +793,16 @@ export class DietStore {
 	}
 
 	closeSheet(): void {
+		if (this.sheet === 'upload') {
+			this.discardUploadPhotos();
+		}
 		this.sheet = null;
 		this.sheetDragY = 0;
+	}
+
+	// 기록이 없는 날은 첫 빈 끼니(아침)를 고른다
+	private focusLatestMeal(): void {
+		this.p1Focus = latestMealSlot(this.meals) ?? this.meals[0]?.key ?? 'breakfast';
 	}
 
 	focusedMeal(): Meal {
@@ -706,23 +828,108 @@ export class DietStore {
 		}
 	}
 
+	// 장소·음주 정정은 회원 본인만 한다. null 이면 사용자 입력을 지우고 자동 추정으로 돌아간다
+	setMealPlace(key: MealSlot, place: MealPlace | null): void {
+		const meal = this.meals.find((x) => x.key === key);
+		if (!meal || !this.canTraineeEdit()) {
+			return;
+		}
+		meal.placeUser = place;
+	}
+
+	// 음식 태그는 회원 본인이 지우기만 한다. 다 지우면 '기타'가 된다
+	removeMealTag(key: MealSlot, tag: FoodTag): void {
+		const meal = this.meals.find((x) => x.key === key);
+		if (!meal || this.foodEditBlockReason() !== null) {
+			return;
+		}
+		meal.foodTags = meal.foodTags.filter((t) => t !== tag);
+	}
+
+	// 리포트의 오늘 끼니 태그는 오늘 식단의 분석 끝난 끼니 상태를 따른다
+	todayFoodTags(): Map<MealSlot, FoodTag[]> {
+		const list = this.selectedDay === 'd17' ? this.meals : (this.dayMeals.d17 ?? []);
+		return new Map(
+			list.filter((meal) => meal.status === 'analyzed').map((meal) => [meal.key, meal.foodTags])
+		);
+	}
+
+	setMealAlcohol(key: MealSlot, alcohol: boolean | null): void {
+		const meal = this.meals.find((x) => x.key === key);
+		if (!meal || !this.canTraineeEdit()) {
+			return;
+		}
+		meal.alcoholUser = alcohol;
+	}
+
 	openMealDetail(key: MealSlot): void {
 		this.detailMealKey = key;
 		this.goSubView('detail');
 	}
 
+	mealsNeedingConfirmation(): Meal[] {
+		return this.meals.filter((m) => m.status === 'needs_confirmation');
+	}
+
 	openUploadFor(key: MealSlot): void {
 		this.uploadSlot = key;
 		this.uploadDraft = '';
-		this.uploadPhotoCount = 0;
+		this.discardUploadPhotos();
 		this.uploadError = '';
+		this.uploadPlace = null;
+		this.uploadAlcohol = false;
 		this.sheetDragY = 0;
 		this.sheet = 'upload';
 	}
 
+	addUploadFiles(files: File[]): void {
+		const limit = photoLimit(this.uploadSlot);
+		const accepted = acceptedPhotoCount(this.uploadPhotos.length, files.length, limit);
+		const added = files.slice(0, accepted).map((file) => {
+			this.photoSeq += 1;
+			return { id: `photo-${this.photoSeq}`, url: URL.createObjectURL(file) };
+		});
+		this.uploadPhotos = [...this.uploadPhotos, ...added];
+		this.uploadError = '';
+		this.uploadPhotoNotice = '';
+		if (accepted < files.length) {
+			const title = `${this.uploadSlot === 'snack' ? '간식' : '식사'} 사진은 ${limit}장까지 올릴 수 있어요`;
+			const body =
+				accepted > 0
+					? `고른 사진 중 앞의 ${accepted}장만 담았어요.`
+					: '담긴 사진을 지운 뒤 다시 골라 주세요.';
+			this.uploadPhotoNotice = `${title}. ${body}`;
+			this.showCustomToast({
+				kind: 'info',
+				title,
+				body,
+				cta: '확인',
+				target: 'none'
+			});
+		}
+	}
+
+	removeUploadPhoto(id: string): void {
+		const photo = this.uploadPhotos.find((p) => p.id === id);
+		if (!photo) {
+			return;
+		}
+		URL.revokeObjectURL(photo.url);
+		this.uploadPhotos = this.uploadPhotos.filter((p) => p.id !== id);
+		this.uploadPhotoNotice = '';
+	}
+
+	private discardUploadPhotos(): void {
+		for (const photo of this.uploadPhotos) {
+			URL.revokeObjectURL(photo.url);
+		}
+		this.uploadPhotos = [];
+		this.uploadPhotoNotice = '';
+	}
+
 	submitUpload(nextStatus: 'queued' | 'analyzed'): void {
 		const desc = this.uploadDraft.trim();
-		const hasPhoto = this.uploadPhotoCount > 0;
+		const hasPhoto = this.uploadPhotos.length > 0;
 		if (!hasPhoto && !desc) {
 			this.uploadError = '사진이나 식사 설명 중 하나를 입력해 주세요.';
 			return;
@@ -731,14 +938,19 @@ export class DietStore {
 		if (desc) {
 			meal.title = desc;
 		}
-		if (hasPhoto) {
-			if (!meal.img) {
-				meal.img = cafeLunchImg;
+		// 다시 올리면 이전에 올린 blob 사진을 놓아 주고, 시트의 사진은 식사로 넘긴다
+		for (const url of meal.photos) {
+			if (url.startsWith('blob:')) {
+				URL.revokeObjectURL(url);
 			}
-		} else {
-			meal.img = '';
 		}
+		meal.photos = this.uploadPhotos.map((p) => p.url);
+		this.uploadPhotos = [];
 		meal.status = nextStatus;
+		meal.time = '방금';
+		this.p1Focus = meal.key;
+		meal.placeUser = this.uploadPlace;
+		meal.alcoholUser = this.uploadAlcohol ? true : null;
 		this.uploadError = '';
 		this.closeSheet();
 		const actor = this.role === 'trainer' ? '트레이너 요청 · ' : '';
@@ -853,7 +1065,7 @@ export class DietStore {
 	}
 
 	isEdited(): boolean {
-		return this.items.some((it) => !it.aiG || it.g !== it.aiG);
+		return this.items.some((it) => !it.aiG || it.g !== it.aiG || it.kcalEdited);
 	}
 
 	resetAi(): void {
@@ -861,25 +1073,211 @@ export class DietStore {
 	}
 
 	openGramsEditor(item: MealItem): void {
-		if (!this.canTraineeEdit()) {
+		if (this.foodEditBlockReason() !== null || item.pending) {
 			return;
 		}
-		this.editingItem = item;
+		this.editingItemId = item.id;
 		this.sheet = 'editGrams';
 	}
 
-	addFoodItem(): void {
-		const name = this.newFoodName.trim();
-		const g = Math.max(1, Number(this.newFoodGrams) || 50);
-		if (!name) {
+	editingItemObj(): MealItem | undefined {
+		return this.items.find((item) => item.id === this.editingItemId);
+	}
+
+	// g 과 kcal 을 함께 받아 g 먼저, 바꾼 kcal 이 있으면 그 다음에 적용한다. AI 는 다시 부르지 않는다
+	saveItemEdit(id: string, grams: number, kcal: number | null): void {
+		if (this.foodEditBlockReason() !== null) {
 			return;
 		}
-		this.items = [
-			...this.items,
-			{ id: `u${Date.now()}`, name, g, aiG: null, kcalPerG: 1.45, protPerG: 0.12 }
-		];
-		this.newFoodName = '';
-		this.sheet = null;
+		this.items = this.items.map((item) => {
+			if (item.id !== id) {
+				return item;
+			}
+			const resized = setItemGrams(item, grams);
+			return kcal === null ? resized : setItemKcal(resized, kcal);
+		});
+		this.closeSheet();
+	}
+
+	private newAddDraft(): { id: number; name: string; grams: string } {
+		this.addSeq += 1;
+		return { id: this.addSeq, name: '', grams: '' };
+	}
+
+	openAddFood(): void {
+		if (this.foodEditBlockReason() !== null) {
+			return;
+		}
+		this.addDrafts = [this.newAddDraft()];
+		this.addError = '';
+		this.sheet = 'addItem';
+	}
+
+	addDraftRow(): void {
+		this.addDrafts = [...this.addDrafts, this.newAddDraft()];
+	}
+
+	removeDraftRow(id: number): void {
+		if (this.addDrafts.length <= 1) {
+			return;
+		}
+		this.addDrafts = this.addDrafts.filter((row) => row.id !== id);
+	}
+
+	// 적은 음식 전부를 한 묶음으로 올려 함께 '계산 중' → 함께 준비. 기존 항목 값은 건드리지 않는다
+	submitAddFoods(): void {
+		if (this.foodEditBlockReason() !== null) {
+			return;
+		}
+		const rows = this.addDrafts.map((row) => ({ name: row.name.trim(), grams: Number(row.grams) }));
+		if (rows.some((row) => !row.name || !(row.grams > 0))) {
+			this.addError = '모든 줄에 음식 이름과 0보다 큰 중량(g)을 적어 주세요.';
+			return;
+		}
+		this.addError = '';
+		this.closeSheet();
+		this.startFoodBatch(rows);
+	}
+
+	// 추가 음식 묶음을 '계산 중'으로 넣고, 계산을 흉내 낸 뒤 함께 준비 상태로 바꾸며 태그를 더한다
+	private startFoodBatch(rows: { name: string; grams: number }[]): void {
+		const batch = `add${Date.now()}`;
+		const mealKey = this.activeDetailMeal().key;
+		const estimates = rows.map((row) => estimateAddedFood(row.name));
+		const added: MealItem[] = rows.map((row, idx) => {
+			const perG = estimates[idx]?.perG ?? estimateAddedFood('').perG;
+			return {
+				id: `${batch}-${idx}`,
+				name: row.name,
+				g: row.grams,
+				aiG: null,
+				kcalPerG: perG.kcal,
+				carbPerG: perG.carb,
+				protPerG: perG.prot,
+				fatPerG: perG.fat,
+				kcalEdited: false,
+				pending: true
+			};
+		});
+		this.items = [...this.items, ...added];
+		setTimeout(() => {
+			this.items = this.items.map((item) =>
+				item.id.startsWith(`${batch}-`) ? { ...item, pending: false } : item
+			);
+			const meal = this.meals.find((m) => m.key === mealKey);
+			const tags = estimates.flatMap((estimate) => estimate.tags);
+			if (meal) {
+				meal.foodTags = [...new Set([...meal.foodTags, ...tags])];
+			}
+		}, DietStore.ADD_CALC_MS);
+	}
+
+	openMealEditSheet(): void {
+		const block = this.correctionBlockReason();
+		if (block) {
+			this.showBlocked(block);
+			return;
+		}
+		this.sheet = 'mealEdit';
+	}
+
+	// 수정 모드의 초안을 한 번에 반영한다. 분석 전에는 장소·음주만 반영하고 음식 목록·태그는 그대로 둔다
+	saveMealEdit(draft: MealEditDraft, scope: MealEditScope): boolean {
+		const block = this.correctionBlockReason();
+		if (block) {
+			this.showBlocked(block);
+			return false;
+		}
+		const meal = this.activeDetailMeal();
+		const foodLocked = this.foodEditBlockReason() !== null;
+		if (scope !== 'food') {
+			meal.placeUser = draft.placeUser;
+			meal.alcoholUser = draft.alcoholUser;
+			if (!foodLocked) {
+				meal.foodTags = [...draft.foodTags];
+			}
+		}
+		if (scope !== 'context' && !foodLocked) {
+			const changes = new Map(draft.items.map((change) => [change.id, change]));
+			this.items = this.items.map((item) => {
+				const change = changes.get(item.id);
+				if (!change) {
+					return item;
+				}
+				const resized = setItemGrams(item, change.grams);
+				return change.kcal === null ? resized : setItemKcal(resized, change.kcal);
+			});
+			if (draft.added.length > 0) {
+				this.startFoodBatch(draft.added);
+			}
+		}
+		if (this.sheet === 'mealEdit') {
+			this.closeSheet();
+		}
+		this.showCustomToast({
+			kind: 'ok',
+			title: '수정한 내용을 저장했어요',
+			body: '',
+			cta: '확인',
+			target: 'none'
+		});
+		return true;
+	}
+
+	// 실패한 식사의 설명을 고쳐 다시 분석한다. 회원 본인만, 7일 안에서만
+	reanalyzeWithDescription(description: string): boolean {
+		const block = this.traineeOnlyBlockReason('설명 수정');
+		if (block) {
+			this.showBlocked(block);
+			return false;
+		}
+		const desc = description.trim();
+		if (!desc) {
+			return false;
+		}
+		const meal = this.activeDetailMeal();
+		meal.title = desc;
+		meal.status = 'queued';
+		this.showCustomToast({
+			kind: 'ok',
+			title: `${meal.label} 다시 분석 요청됨`,
+			body: '고친 설명으로 다시 계산해요',
+			cta: '확인',
+			target: 'none'
+		});
+		return true;
+	}
+
+	profilePhoto(): string | null {
+		return this.profilePhotos[this.role] ?? null;
+	}
+
+	setProfilePhoto(file: File): void {
+		if (!file.type.startsWith('image/')) {
+			this.showBlocked('사진 파일만 올릴 수 있어요');
+			return;
+		}
+		this.removeProfilePhoto();
+		this.profilePhotos = { ...this.profilePhotos, [this.role]: URL.createObjectURL(file) };
+	}
+
+	removeProfilePhoto(): void {
+		const url = this.profilePhotos[this.role];
+		if (url) {
+			URL.revokeObjectURL(url);
+		}
+		const { [this.role]: _removed, ...rest } = this.profilePhotos;
+		this.profilePhotos = rest;
+	}
+
+	// 바꾼 모델은 진행 중인 분석에는 쓰지 않고 다음 분석부터 쓴다
+	setAnalysisModel(id: string): boolean {
+		if (!isRegisteredModel(id) || this.role !== 'admin') {
+			return false;
+		}
+		this.analysisModel = id;
+		this.modelNotice = `다음 분석부터 ${id} 적용`;
+		return true;
 	}
 
 	saveTargets(): void {
@@ -923,7 +1321,6 @@ export class DietStore {
 			kcal: this.todayKcal(),
 			goal: this.targets.kcal,
 			protein: this.todayProt(),
-			score: done > 0 ? '3.0/4' : '0/4',
 			statusKind: pend > 0 ? 'need' : 'done',
 			statusLabel: pend > 0 ? '새 답글' : done > 0 ? '완료' : '미기록',
 			timeLabel: '09:24',
@@ -954,6 +1351,7 @@ export class DietStore {
 		this.trainerViewingMember = true;
 		this.navTab = 'today';
 		this.subView = 'main';
+		this.focusLatestMeal();
 		this.sel = { ...this.sel, role: 'R3' };
 		this.recordHistory();
 	}
@@ -1125,7 +1523,6 @@ export class DietStore {
 		this.closeSheet();
 		this.authView = 'login';
 		this.authNotice = '';
-		this.navMenuOpen = false;
 		this.sel = { ...this.sel, role: 'R5' };
 		this.recordHistory();
 		this.showCustomToast({
@@ -1289,35 +1686,83 @@ export class DietStore {
 		}
 	}
 
+	// 떠 있는 알림 위로 새 알림이 오면 내용을 바꾸고 개수를 센다. 오류는 일반 알림에 덮이지 않는다
 	showCustomToast(toast: ToastSample): void {
-		this.activeToast = toast;
+		const inBurst = this.toastVisible;
+		const keepError = inBurst && this.activeToast.kind === 'error' && toast.kind !== 'error';
+		this.toastMore = inBurst ? this.toastMore + 1 : 0;
+		if (!keepError) {
+			this.activeToast = toast;
+			this.toastShownSeq += 1;
+		}
+		this.toastNewest = toast;
+		this.toastNewestSeq += 1;
 		this.toastVisible = true;
-		this.resumeToast();
+		// 자동 닫힘은 가장 최근 도착부터 다시 센다. 포인터·포커스가 머무는 동안은 멈춘 채로 둔다
+		if (!this.toastHeld) {
+			this.startToastTimer();
+		}
 	}
 
-	pauseToast(): void {
+	toastCtaLabel(): string {
+		return this.toastMore > 0 ? '알림함' : this.activeToast.cta;
+	}
+
+	// 시안 확인용: 0.7초 간격으로 세 개, 가운데는 오류
+	playToastBurst(): void {
+		for (const timer of this.burstTimers) {
+			clearTimeout(timer);
+		}
+		this.dismissToast();
+		const samples = TOAST_SAMPLES.filter((t) => t.kind !== 'error');
+		const error = TOAST_SAMPLES.find((t) => t.kind === 'error');
+		const sequence = [samples[0], error, samples[1]].filter((t): t is ToastSample => Boolean(t));
+		this.burstTimers = sequence.map((toast, i) =>
+			setTimeout(() => this.showCustomToast(toast), i * 700)
+		);
+	}
+
+	private startToastTimer(): void {
+		this.clearToastTimer();
+		this.toastTimer = setTimeout(() => this.dismissToast(), 5500);
+	}
+
+	private clearToastTimer(): void {
 		if (this.toastTimer) {
 			clearTimeout(this.toastTimer);
 			this.toastTimer = null;
 		}
 	}
 
+	pauseToast(): void {
+		this.toastHeld = true;
+		this.clearToastTimer();
+	}
+
 	resumeToast(): void {
-		this.pauseToast();
-		this.toastTimer = setTimeout(() => {
-			this.toastVisible = false;
-		}, 5500);
+		this.toastHeld = false;
+		this.startToastTimer();
 	}
 
 	dismissToast(): void {
-		this.pauseToast();
+		this.clearToastTimer();
+		this.toastHeld = false;
 		this.toastVisible = false;
+		this.toastMore = 0;
 	}
 
 	actOnToast(): void {
 		const target = this.activeToast.target;
+		const isBurst = this.toastMore > 0;
 		this.dismissToast();
 		if (this.authView !== 'app') {
+			return;
+		}
+		if (isBurst) {
+			this.goSubView('alerts');
+			return;
+		}
+		if (target === 'none') {
 			return;
 		}
 		if (target === 'detail' && this.role !== 'admin') {
@@ -1418,6 +1863,7 @@ export class DietStore {
 		this.dayMeals = createInitialDayMeals();
 		this.selectedDay = 'd17';
 		this.meals = this.dayMeals.d17 ?? [];
+		this.focusLatestMeal();
 		this.weeks = buildWeeksWindowEnding(MAX_WEEK_MONDAY_ISO);
 		this.weekIdx = 2;
 		this.items = createInitialBreakfastItems();

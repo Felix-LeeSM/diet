@@ -12,13 +12,22 @@ let { store }: Props = $props();
 const avatarText = $derived(
 	store.displayName.length >= 4 ? store.displayName.slice(0, 1) : store.displayName.slice(-2)
 );
+const photo = $derived(store.profilePhoto());
+let photoInput = $state<HTMLInputElement>();
 </script>
 
 <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px">
 	<section class="w-card" data-fb="내 정보 · 프로필 카드">
 		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0">
 			<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto">
-				<div class="avatar-circle">{avatarText}</div>
+				<div class="avatar-circle" data-avatar>
+					{#if photo}
+						<img src={photo} alt="{store.displayName} 프로필 사진" />
+					{:else}
+						<span aria-hidden="true">{avatarText}</span>
+						<span class="sr-only">{store.displayName} 프로필 사진 없음</span>
+					{/if}
+				</div>
 				<div class="wrap" style="flex:1 1 auto">
 					<strong class="wrap" style="font-size:1.0625rem;display:block">{store.displayName}</strong>
 					<span class="card-sub">{store.authSummaryText()}</span>
@@ -40,6 +49,31 @@ const avatarText = $derived(
 			>
 				편집
 			</button>
+		</div>
+		<div class="avatar-actions">
+			<input
+				bind:this={photoInput}
+				type="file"
+				accept="image/*"
+				hidden
+				aria-label="프로필 사진 고르기"
+				onchange={(event) => {
+					const input = event.currentTarget;
+					const file = input.files?.[0];
+					if (file) {
+						store.setProfilePhoto(file);
+					}
+					input.value = '';
+				}}
+			/>
+			<button type="button" class="t-mini-btn avatar-btn" onclick={() => photoInput?.click()}>
+				{photo ? '프로필 사진 바꾸기' : '프로필 사진 올리기'}
+			</button>
+			{#if photo}
+				<button type="button" class="t-mini-btn avatar-btn" onclick={() => store.removeProfilePhoto()}>
+					프로필 사진 지우기
+				</button>
+			{/if}
 		</div>
 		{#if store.accountRoles.length > 1}
 			<div class="my-mode-divider">
@@ -152,7 +186,23 @@ const avatarText = $derived(
 </div>
 
 <style>
+	.avatar-circle img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+	.avatar-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.avatar-btn {
+		min-height: 44px;
+		padding: 0 12px;
+	}
 	.avatar-circle {
+		overflow: hidden;
 		width: 52px;
 		height: 52px;
 		border-radius: 999px;

@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { DietStore } from '#lib/state/dietStore.svelte.ts';
+import MealEditForm from '../meals/MealEditForm.svelte';
 import BottomSheet from './BottomSheet.svelte';
+import ItemEditForm from './ItemEditForm.svelte';
 
 interface Props {
 	store: DietStore;
@@ -11,13 +13,9 @@ let { store }: Props = $props();
 
 <BottomSheet
 	open={store.sheet === 'mealActions'}
-	label="식사 관리"
+	title="{store.activeDetailMeal().label} 관리"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">{store.activeDetailMeal().label} 관리</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
 	<button
 		type="button"
 		class="t-mini-btn err"
@@ -33,105 +31,101 @@ let { store }: Props = $props();
 </BottomSheet>
 
 <BottomSheet
-	open={store.sheet === 'editGrams' && Boolean(store.editingItem)}
-	label="음식 양 정정"
+	open={store.sheet === 'editGrams' && Boolean(store.editingItemObj())}
+	title={store.editingItemObj()?.name ?? '음식 양 정정'}
 	onClose={() => store.closeSheet()}
 >
-	{@const item = store.editingItem}
-	<div class="card-head">
-		<h2 class="card-title wrap" style="font-size:1.0625rem;flex:1 1 160px">
-			{item ? item.name : ''}
-		</h2>
-		<button type="button" class="text-btn" style="flex-shrink:0" onclick={() => store.closeSheet()}>
-			닫기
-		</button>
-	</div>
+	{#snippet actions()}
+		<button type="submit" form="item-edit-form" class="soft-cta">저장</button>
+	{/snippet}
+	{@const item = store.editingItemObj()}
 	{#if item}
-		<div class="card-sub tnum">
-			원래 계산 추정: {item.aiG || item.g}g · 현재: {Math.round(item.g * item.kcalPerG)} kcal
-		</div>
-		<div style="display:flex;align-items:center;justify-content:center;gap:14px">
-			<button
-				type="button"
-				class="t-mini-btn"
-				style="min-width:52px"
-				onclick={() => {
-					item.g = Math.max(10, item.g - 10);
-				}}
-			>
-				-10g
-			</button>
-			<strong class="kcal-big tnum">{item.g}g</strong>
-			<button
-				type="button"
-				class="t-mini-btn soft"
-				style="min-width:52px"
-				onclick={() => {
-					item.g += 10;
-				}}
-			>
-				+10g
-			</button>
-		</div>
+		{#key item.id}
+			<ItemEditForm {item} onSave={(grams, kcal) => store.saveItemEdit(item.id, grams, kcal)} />
+		{/key}
 	{/if}
-	<button type="button" class="soft-cta" onclick={() => store.closeSheet()}>
-		저장 (영양 즉시 재계산)
-	</button>
 </BottomSheet>
 
 <BottomSheet
 	open={store.sheet === 'addItem'}
-	label="음식 추가"
+	title="음식 추가"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">음식 추가</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
-	<div style="display:grid;gap:8px">
-		<div>
-			<label for="add-food-name" class="card-sub" style="display:block;margin-bottom:4px">
-				음식 이름
-			</label>
-			<input
-				id="add-food-name"
-				type="text"
-				class="m-input"
-				style="width:100%"
-				placeholder="예: 삶은 계란"
-				bind:value={store.newFoodName}
-			/>
-		</div>
-		<div>
-			<label for="add-food-grams" class="card-sub" style="display:block;margin-bottom:4px">
-				중량 (g)
-			</label>
-			<input
-				id="add-food-grams"
-				type="number"
-				class="m-input"
-				style="width:100%"
-				placeholder="예: 100"
-				bind:value={store.newFoodGrams}
-			/>
-		</div>
-	</div>
-	<button type="button" class="soft-cta" onclick={() => store.addFoodItem()}>목록에 추가</button>
+	{#snippet actions()}
+		<button type="submit" form="add-food-form" class="soft-cta">추가하고 계산</button>
+	{/snippet}
+	<p class="card-sub wrap" style="font-size:0.75rem;word-break:keep-all">
+		여러 음식을 적고 한 번에 계산해요. 이미 있는 음식의 값은 바뀌지 않아요.
+	</p>
+	<form
+		id="add-food-form"
+		style="display:grid;gap:10px;min-width:0"
+		novalidate
+		onsubmit={(event) => {
+			event.preventDefault();
+			store.submitAddFoods();
+		}}
+	>
+		<ol class="add-rows">
+			{#each store.addDrafts as row, idx (row.id)}
+				<li class="add-row">
+					<div class="add-field add-name">
+						<label for="add-food-name-{idx}">음식 이름 {idx + 1}</label>
+						<input
+							id="add-food-name-{idx}"
+							type="text"
+							class="m-input"
+							placeholder="예: 삶은 계란"
+							autocomplete="off"
+							bind:value={row.name}
+							oninput={() => (store.addError = '')}
+						/>
+					</div>
+					<div class="add-field add-grams">
+						<label for="add-food-grams-{idx}">중량 (g) {idx + 1}</label>
+						<input
+							id="add-food-grams-{idx}"
+							type="text"
+							inputmode="decimal"
+							class="m-input tnum"
+							placeholder="100"
+							autocomplete="off"
+							bind:value={row.grams}
+							oninput={() => (store.addError = '')}
+						/>
+					</div>
+					{#if store.addDrafts.length > 1}
+						<button
+							type="button"
+							class="row-remove"
+							aria-label="{idx + 1}번 음식 지우기"
+							onclick={() => store.removeDraftRow(row.id)}
+						>
+							<span aria-hidden="true">×</span>
+						</button>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+		<button type="button" class="t-mini-btn" style="min-height:44px;justify-self:start" onclick={() => store.addDraftRow()}>
+			+ 한 줄 더
+		</button>
+		{#if store.addError}
+			<p class="wrap" role="alert" style="color:var(--error-ink);font-size:0.75rem;font-weight:700;margin:0">
+				{store.addError}
+			</p>
+		{/if}
+	</form>
 </BottomSheet>
 
 <BottomSheet
 	open={store.sheet === 'targets'}
-	label="회원 일일 목표 설정"
+	title="{store.activeMemberObj().name} 회원 일일 목표"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title wrap" style="font-size:1.0625rem;flex:1 1 160px">
-			{store.activeMemberObj().name} 회원 일일 목표
-		</h2>
-		<button type="button" class="text-btn" style="flex-shrink:0" onclick={() => store.closeSheet()}>
-			닫기
-		</button>
-	</div>
+	{#snippet actions()}
+		<button type="button" class="soft-cta" onclick={() => store.saveTargets()}>목표 저장</button>
+	{/snippet}
 	<div style="display:grid;gap:10px">
 		<div>
 			<label for="t-kcal" class="card-sub" style="display:block;margin-bottom:4px">
@@ -178,18 +172,16 @@ let { store }: Props = $props();
 			</div>
 		</div>
 	</div>
-	<button type="button" class="soft-cta" onclick={() => store.saveTargets()}>목표 저장</button>
 </BottomSheet>
 
 <BottomSheet
 	open={store.sheet === 'profile'}
-	label="프로필 수정"
+	title="프로필 수정"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">프로필 수정</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
+	{#snippet actions()}
+		<button type="button" class="soft-cta" onclick={() => store.closeSheet()}>저장</button>
+	{/snippet}
 	<div>
 		<label for="p-name" class="card-sub" style="display:block;margin-bottom:4px">표시 이름</label>
 		<input
@@ -200,18 +192,13 @@ let { store }: Props = $props();
 			bind:value={store.displayName}
 		/>
 	</div>
-	<button type="button" class="soft-cta" onclick={() => store.closeSheet()}>저장</button>
 </BottomSheet>
 
 <BottomSheet
 	open={store.sheet === 'roleSwitch'}
-	label="사용 화면 전환"
+	title="사용 화면 전환"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">사용 화면 전환</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
 	<div style="display:grid;gap:8px">
 		{#each store.accountRoles as r (r)}
 			<button
@@ -251,14 +238,25 @@ let { store }: Props = $props();
 </BottomSheet>
 
 <BottomSheet
-	open={store.sheet === 'devFeedback'}
-	label="개발자에게 피드백 보내기"
+	open={store.sheet === 'mealEdit'}
+	title="{store.activeDetailMeal().label} 정보 수정"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">개발자에게 피드백 보내기</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
+	{#snippet actions()}
+		<button type="button" class="t-mini-btn sheet-cancel" onclick={() => store.closeSheet()}>취소</button>
+		<button type="submit" form="meal-edit-all" class="soft-cta">저장</button>
+	{/snippet}
+	<MealEditForm {store} scope="all" onDone={() => store.closeSheet()} />
+</BottomSheet>
+
+<BottomSheet
+	open={store.sheet === 'devFeedback'}
+	title="개발자에게 피드백 보내기"
+	onClose={() => store.closeSheet()}
+>
+	{#snippet actions()}
+		<button type="button" class="soft-cta" onclick={() => store.submitDevFeedback()}>개발자에게 보내기</button>
+	{/snippet}
 	<div class="fb-tag-row" role="group" aria-label="문의 유형">
 		{#each ['버그/오류', '기능 제안', '개선 의견'] as kind (kind)}
 			<button
@@ -296,9 +294,6 @@ let { store }: Props = $props();
 			현재 화면 정보 함께 첨부 ({store.sel.role} · {store.sel.combo} · {store.selectedDateTitle()})
 		</span>
 	</label>
-	<button type="button" class="soft-cta" onclick={() => store.submitDevFeedback()}>
-		개발자에게 보내기
-	</button>
 	{#if store.devReports.length > 0}
 		<div style="display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--hairline)">
 			<span class="card-sub" style="font-weight:700">보낸 의견 ({store.devReports.length}건)</span>
@@ -320,6 +315,60 @@ let { store }: Props = $props();
 </BottomSheet>
 
 <style>
+	.sheet-cancel {
+		min-height: 44px;
+		padding: 0 16px;
+	}
+	.add-rows {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 10px;
+		min-width: 0;
+	}
+	.add-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 5.5em) auto;
+		align-items: end;
+		gap: 8px;
+		min-width: 0;
+	}
+	.add-field {
+		display: grid;
+		gap: 4px;
+		min-width: 0;
+	}
+	.add-field label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--ink-2);
+		white-space: nowrap;
+	}
+	.add-field input {
+		width: 100%;
+		min-height: 44px;
+	}
+	.row-remove {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 12px;
+		background: var(--tile);
+		color: var(--ink-2);
+		font-size: 1.125rem;
+		cursor: pointer;
+	}
+	@media (max-width: 400px) {
+		.add-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.add-name {
+			grid-column: 1 / -1;
+		}
+	}
 	.role-choice-btn {
 		width: 100%;
 		min-height: 52px;

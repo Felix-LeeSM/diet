@@ -35,6 +35,19 @@ describe('날짜·주간 창 유틸리티', () => {
 		expect(dec3?.future).toBe(true);
 	});
 
+	it('월 달력은 달마다 주 수가 달라도 항상 6주(42칸)로 그려 높이가 같다', () => {
+		// Given: 4주로 끝나는 달(2021-02, 1일 월요일·28일)과 6주가 필요한 달(2026-08, 1일 토요일·31일)
+		// When: 각 달의 셀을 만들면
+		const feb2021 = buildMonthCalendarCells(2021, 2);
+		const aug2026 = buildMonthCalendarCells(2026, 8);
+		// Then: 둘 다 42칸이고, 날짜 칸 수는 그 달의 일수와 같다
+		expect(feb2021).toHaveLength(42);
+		expect(aug2026).toHaveLength(42);
+		expect(feb2021.filter((c) => !c.blank)).toHaveLength(28);
+		expect(aug2026.filter((c) => !c.blank)).toHaveLength(31);
+		expect(aug2026.findIndex((c) => c.iso === '2026-08-01')).toBe(5);
+	});
+
 	it('주간 창은 최대 현재 주를 넘기지 않고 3주 연속으로 구성한다', () => {
 		const weeks = buildWeeksWindowEnding('2026-12-14');
 		expect(weeks).toHaveLength(3);

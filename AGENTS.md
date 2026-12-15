@@ -18,7 +18,7 @@ about five invited users. The MVP scope, decisions, data model, and milestones
 live in `docs/plans/diet-mvp.md`; until implementation lands, that plan is the
 source of truth for behavior.
 
-Planned runtime parts (`docs/plans/diet-mvp.md`, section 4):
+Planned runtime parts (`docs/plans/diet-mvp/architecture.md#architecture`):
 
 - `app`: one Go binary that serves the HTTP API, runs the analysis workers,
   and embeds the SvelteKit static build from `web/`.
@@ -31,13 +31,13 @@ External services: OCI Object Storage (`diet-photos`, `diet-backups` in
 `ap-osaka-1`), TypeSafe AI Jev (`jev-1.14.0`), and Google Gemini (paid tier,
 Flex first).
 
-## Directory Structure Principles
+## Directory Structure Principles <a id="directory-structure-principles"></a>
 
 - Split directories by ownership and reason to change, not by broad technical
   labels.
 - Executable entrypoints live in `cmd/`; shared Go implementation lives in named
-  `internal/*` packages. Avoid vague `common/`, `utils/`, `shared/`, or `lib/`
-  directories.
+  `internal/*` packages laid out in `internal/AGENTS.md#package-map`. Avoid
+  vague `common/`, `utils/`, `shared/`, or `lib/` directories.
 - The frontend lives in `web/`. Do not add a separate frontend server; the Go
   binary serves the static build.
 - Component-local tests live beside the component. Cross-component and browser
@@ -62,10 +62,12 @@ Flex first).
 ## Required Reading
 
 - Any behavior, schema, or API change: `docs/plans/diet-mvp.md`.
-- Agent workflow, issue/PR rules, OKF format, or this guide:
-  `docs/architecture/agent-workflow.md`.
+- Agent workflow, issue/PR rules, OKF format, `path#anchor` references, or
+  this guide: `docs/architecture/agent-workflow.md`.
 - CI, workflows, or templates under `.github/`: `.github/AGENTS.md`.
 - Docs placement: `docs/AGENTS.md`.
+- Writing or changing a test: `docs/architecture/testing.md`.
+- Adding a Go package: `internal/AGENTS.md#package-map`.
 
 If `docs/work/active/*.md` exists and matches the current task, read it before
 editing.
@@ -74,7 +76,7 @@ editing.
 
 - Never log user names, invite tokens, social account identifiers, meal
   descriptions, comments, photo object keys, or decoded images. Log IDs and
-  error codes only (`docs/plans/diet-mvp.md`, section 4.4).
+  error codes only (`docs/plans/diet-mvp/architecture.md#security-privacy`).
 - Never send user content to an unpaid Gemini tier. Every Gemini call goes
   through the budget reservation path; no code path may call Gemini or Jev
   without it.
@@ -90,7 +92,7 @@ editing.
   the prototype preview Caddy (`diet-preview-caddy`) occupying ports 80/443 by
   running `cd /opt/diet-preview && docker compose down`.
 
-## Development Principles
+## Development Principles <a id="development-principles"></a>
 
 - Required quality gates live in CI and `scripts/ci/all.sh` once they exist, not
   in mandatory local git hooks.
@@ -99,22 +101,34 @@ editing.
   workaround, an ordering requirement) and keep it to one line.
 - Add shared abstractions only when they remove real duplication or stabilize a
   real contract.
+- <a id="pure-core"></a>Write decision logic as pure functions (same input,
+  same output, no I/O) and keep them apart from impure code that reads the
+  clock, randomness, storage, network, or DOM and passes values in.
+  `web/AGENTS.md#pure-core` and `internal/AGENTS.md#pure-core` name the
+  directories and the lint rules that hold this split.
 - Update `docs/plans/diet-mvp.md` (or its successor architecture doc) in the
   same PR as a behavior change.
 - Every `AGENTS.md` statement must be explicit and self-contained: name the
   exact file, symbol, env var, command, or value with its path. No "as
   mentioned above" and no bare pronouns referring to another section.
-- Every interactive element exposes an accessible name. Icon-only buttons carry
-  `aria-label`; inputs use `<label for>` or `aria-label`; decorative icons next
-  to visible text get `aria-hidden="true"`.
-- User-controlled text (meal descriptions, food names, comments, display names)
-  never widens the page at 360px wide or wider: wrap with
-  `[overflow-wrap:anywhere]`, truncate single-line values with `truncate` plus
-  `title`, and give page-level grids `grid-cols-[minmax(0,1fr)]`. A component
-  that renders user text gets a browser check with a 200-character unbroken
-  value asserting `document.documentElement.scrollWidth <= innerWidth`.
-- Layouts hold at 150% text size at 320px wide or wider.
-- Animate overlays and transient surfaces (modals, bottom sheets, toasts,
-  popovers, dropdown menus) on both mount and unmount by default unless a task
-  explicitly opts out; use explicit properties (`opacity`, `transform`) instead of
-  `transition-all` and honor `@media (prefers-reduced-motion: reduce)`.
+- Point at part of a file as `path#anchor` (a `<a id>` marker in Markdown, a
+  symbol name in source), never by line or section number;
+  `docs/architecture/agent-workflow.md#references` defines the rule and
+  `scripts/ci/docs.sh` enforces it with the OKF checks.
+- UI rules (accessible names, 360px overflow, 150% text size, modal focus
+  trap, popovers, `inert`, overlay animations) live in
+  `web/AGENTS.md#ui-rules`.
+
+## Testing Principles <a id="testing-principles"></a>
+
+`docs/architecture/testing.md` holds the full rules, examples, and the lint
+rules that enforce them; read it before writing or changing a test.
+
+- A test fails only when a contract changes; a contract-preserving refactor
+  leaves every test green.
+- Assert the return value, then observable state; assert a sent request only
+  at an unmanaged external boundary (Gemini, Jev, OCI Object Storage, logs).
+- Use real collaborators and real Postgres; replace external APIs with local
+  `net/http/httptest` fakes and use synthetic fixtures only.
+- Derive expected values by hand and watch each new regression test fail
+  before the fix.

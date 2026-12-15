@@ -69,13 +69,7 @@ export function dayMetaForIso(iso: string): DayMeta {
 	const baseLabel = `${m}월 ${d}일 ${w}`;
 	let label = FIXED_LABELS[id];
 	if (!label) {
-		if (future) {
-			label = `${baseLabel} (미래)`;
-		} else if (editable) {
-			label = baseLabel;
-		} else {
-			label = `${baseLabel} (열람만)`;
-		}
+		label = future ? `${baseLabel} (미래)` : baseLabel;
 	}
 	return { id, iso, w, n: String(d), label, editable, future };
 }
@@ -134,6 +128,18 @@ export function buildMonthCalendarCells(year: number, month: number): CalendarCe
 			dayId: meta.id,
 			label: meta.label,
 			future: meta.future
+		});
+	}
+	// 달을 넘겨도 시트 높이와 이전·다음 버튼 위치가 그대로이도록 항상 6주로 채운다
+	for (let i = cells.length; i < 42; i += 1) {
+		cells.push({
+			key: `t_${year}_${month}_${i}`,
+			blank: true,
+			iso: '',
+			d: '',
+			dayId: '',
+			label: '',
+			future: false
 		});
 	}
 	return cells;

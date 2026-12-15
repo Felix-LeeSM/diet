@@ -13,13 +13,9 @@ const totalMethods = $derived(store.totalAuthMethods());
 
 <BottomSheet
 	open={store.sheet === 'authMethods'}
-	label="로그인 수단 관리"
+	title="로그인 수단 관리"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">로그인 수단 관리</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
 
 	{#if !store.authStepUpVerified}
 		<div class="calm-card" style="padding:10px 12px">

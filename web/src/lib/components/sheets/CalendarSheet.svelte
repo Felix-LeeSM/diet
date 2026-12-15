@@ -14,13 +14,9 @@ const cells = $derived(store.calGridCells());
 
 <BottomSheet
 	open={store.sheet === 'calendar'}
-	label="날짜 이동 달력"
+	title="날짜 이동"
 	onClose={() => store.closeSheet()}
 >
-	<div class="card-head">
-		<h2 class="card-title" style="font-size:1.0625rem">날짜 이동</h2>
-		<button type="button" class="text-btn" onclick={() => store.closeSheet()}>닫기</button>
-	</div>
 
 	<div class="cal-month-head">
 		<button type="button" class="week-nav-btn" aria-label="이전 달" onclick={() => store.shiftCalMonth(-1)}>
@@ -46,7 +42,7 @@ const cells = $derived(store.calGridCells());
 
 	<div class="cal-days-grid tnum">
 		{#each cells as cell (cell.key)}
-			<div style="min-height:44px;display:flex;align-items:center;justify-content:center">
+			<div style="min-height:46px;display:flex;align-items:center;justify-content:center">
 				{#if !cell.blank}
 					<button
 						type="button"
@@ -117,6 +113,7 @@ const cells = $derived(store.calGridCells());
 	.cal-days-grid {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
+		grid-auto-rows: 1fr;
 		gap: 4px;
 	}
 	.cal-day-btn {

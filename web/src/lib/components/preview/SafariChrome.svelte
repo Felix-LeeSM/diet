@@ -19,6 +19,7 @@ const barMode = $derived(store.effectiveSafariBar());
 	class="phone-frame {store.fbMode ? 'is-fb-mode' : ''}"
 	role="application"
 	aria-label="diet 모바일 앱 시안"
+	data-modal-frame
 	onclickcapture={onInterceptClick}
 >
 	{#if store.sel.safari !== 'S0'}
@@ -49,7 +50,7 @@ const barMode = $derived(store.effectiveSafariBar());
 		</div>
 	{/if}
 
-	<div class="app-shell">
+	<div class="app-shell" data-modal-area>
 		{#if store.safariLoading}
 			<div class="safari-load-bar" aria-hidden="true"></div>
 		{/if}

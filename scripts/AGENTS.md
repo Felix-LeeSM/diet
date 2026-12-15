@@ -9,8 +9,20 @@ tags: [agent-guide, ci]
 
 `scripts/ci/*.sh` hold every required check. `.github/workflows/ci.yml` and the
 local `mise run check` task both call `scripts/ci/all.sh`, which runs
-`scripts/ci/shell.sh` (bash -n and shellcheck), `scripts/ci/go.sh`
-(golangci-lint fmt and run with `.golangci.yml`, then `go test ./...`), and
+`scripts/ci/shell.sh` (bash -n and shellcheck), `scripts/ci/docs.sh`
+(`go run ./cmd/doclint`: OKF v0.3 metadata, indexes, `path#anchor`
+references, and document size limits, defined in
+`docs/architecture/agent-workflow.md#okf-format`),
+`scripts/ci/test-isolation.sh` (no real Gemini, Jev, or OCI Object Storage
+host in `*_test.go`, `*.test.ts`, `tests/`, or `testdata/`),
+`scripts/ci/modal-dialog.sh` (modals only through
+`web/src/lib/components/ui/ModalDialog.svelte`),
+`scripts/ci/tailwind.sh` (Svelte files style only with Tailwind classes; inline
+styles may only pass CSS custom properties; files listed in
+`scripts/ci/tailwind-allowlist.txt` are not migrated yet and the list may only
+shrink),
+`scripts/ci/go.sh` (golangci-lint fmt and run with `.golangci.yml`, then
+`go test -race ./...`), and
 `scripts/ci/web.sh` (`web/` check, lint, test, build).
 
 - Run scripts from the repository root; they use repository-relative paths.

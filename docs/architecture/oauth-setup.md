@@ -8,7 +8,7 @@ status: stable
 
 # OAuth 콘솔·콜백 설정
 
-`docs/plans/diet-mvp.md`의 M0-6 및 M1-5 인증 계약에서 사용하는 Google·카카오 OAuth 콘솔 리소스와 콜백 URL 기준이다.
+[M0-6](../plans/diet-mvp/milestones.md#m0-6) 및 [M1-5](../plans/diet-mvp/milestones.md#m1-5) 인증 계약에서 사용하는 Google·카카오 OAuth 콘솔 리소스와 콜백 URL 기준이다.
 
 ## 운영 환경 (`https://diet.makana.cc`)
 
@@ -30,5 +30,6 @@ status: stable
 | Google | `diet-local` 프로젝트의 웹 클라이언트 `diet local web` | `http://localhost:5173/api/auth/oauth/google/callback` |
 | 카카오 | `diet` 앱(`1675723`)의 REST API 키 `diet local` | `http://localhost:5173/api/auth/oauth/kakao/callback` |
 
+- 로컬 전용 Client ID와 Secret은 GitHub `local` Environment secret(운영과 같은 `OAUTH_GOOGLE_*`, `OAUTH_KAKAO_*` 이름)에 두고, 로컬에서는 git이 무시하는 `.env.local`에서 읽는다.
 - 로컬 전용 Client ID와 Secret은 Go 서버 프로세스에 환경 변수로 전달하고, 개발 DB에서 초대 링크 수락과 연결된 계정의 재로그인을 확인한다.
 - 카카오의 로컬 키와 운영 키는 같은 앱의 로그인·동의항목 설정을 공유한다.
