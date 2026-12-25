@@ -1,7 +1,7 @@
 ---
 type: Agent Guide
 title: .github Guide
-description: GitHub Actions boundaries, production Environment secrets, branch policy, and the manual-until-automated review gate for diet.
+description: GitHub Actions boundaries, production Environment secrets, branch policy, and the mandatory PR review gate for diet.
 tags: [agent-guide, github, ci]
 ---
 
@@ -40,7 +40,8 @@ Repository policy:
 
 - Work on topic branches and merge to `main` through PRs; keep squash merge as
   the default.
-- The review gate is manual until `scripts/ci/review-gate.sh` exists: a PR
-  needs a `## diet Subagent Review` comment with `Decision: approve` and the
-  current head SHA before merge (`docs/architecture/agent-workflow.md`,
-  "Review Gate").
+- Require both GitHub Actions contexts `Checks` and `Review gate` on
+  `main` for everyone including admins. Never use a bypass or push directly.
+- `.github/workflows/review-gate.yml` runs `scripts/ci/review_gate.py`
+  from the default branch. Follow `docs/architecture/agent-workflow.md#review-gate`
+  for the exact independent review, SHA and label sequence.

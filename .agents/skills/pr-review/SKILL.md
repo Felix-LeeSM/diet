@@ -52,13 +52,13 @@ Check these in order:
 Return a concise review with this shape:
 
 ```text
-## diet Subagent Review
+## snailmail Subagent Review
 
 Decision: approve | changes-requested
 Head: <exact PR head SHA reviewed>
 
 Findings:
-- severity: file:line - concrete issue
+- severity: path#symbol - concrete issue
 
 Metadata:
 - issue:

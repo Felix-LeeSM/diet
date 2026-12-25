@@ -118,3 +118,12 @@ editing.
   popovers, dropdown menus) on both mount and unmount by default unless a task
   explicitly opts out; use explicit properties (`opacity`, `transform`) instead of
   `transition-all` and honor `@media (prefers-reduced-motion: reduce)`.
+
+## Contribution rules
+
+- For every change, including docs and urgent fixes, use one linked worktree
+  per issue via `scripts/worktree.sh` and a PR to `main`. Keep unrelated
+  changes in their original worktrees. Never push or commit directly to `main`.
+- Follow `docs/architecture/agent-workflow.md#review-gate`. Use a separate
+  clean-context local reviewer. Never request GitHub Codex bot reviews.
+  Only `scripts/merge.sh` may merge after both required checks pass.
