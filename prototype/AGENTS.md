@@ -23,9 +23,6 @@ directly over `file://` or HTTP with zero external files and includes all layout
   `prototype/`.
 - When a UI decision becomes final, keep the behavior contract updated in
   `docs/plans/diet-mvp.md` alongside the production components in `web/src/`.
-- Live prototype preview (`prototype/index.html`) is temporarily served at
-  `https://diet.makana.cc` by `diet-preview-caddy` from
-  `/opt/diet-preview/compose.yaml` on `instance-20260614-2230` (SSH
-  `haradwaith-minecraft`, `132.145.95.123`); run
-  `cd /opt/diet-preview && docker compose down` to release ports 80/443 before
-  deploying the production M3 `compose.yaml`.
+- Before starting production Caddy, identify the preview via `docker ps` and
+  `docker inspect`. Run `docker compose down` only in the confirmed preview
+  project directory if the preview occupies ports 80/443.

@@ -53,7 +53,7 @@ Grafana로 관측 push.
 | 기간 | 오늘 포함 지난 7일만 올리기·음식 확인·분석 재요청(trainee와 연결 trainer), 음식 정정·식사 삭제·`failed` 식사 설명 수정(trainee만). 미래 날짜 거부. 판정은 요청 시각 기준. 댓글은 기간 제한 없음 |
 | 입력 | 식사 사진 0~2장, 간식 0~4장 + 설명(사진이 없으면 설명 필수, 사진이 1장 이상이면 설명 선택, 최대 500자). 수용 대상: 일반 음식·음료, 포장 식품·영양성분표, 배달/주문 내역 캡처, 영양제·보충제 |
 | 사진 처리 | 브라우저: 회전 보정 → 긴 변 `1000px` JPEG(q0.8). 서버: 크기·비율 검사(리사이즈 후 단변 `280px` 이상) → 디코드 → JPEG 재인코딩(EXIF 제거) → `1000px` 본문 + `400px` 썸네일 |
-| 사진 저장 | OCI Object Storage, haradwaith 테넌시 `ap-osaka-1`, 버킷 `diet-photos`(버전 관리 미사용), 이 버킷만 다루는 IAM 사용자의 S3 호환 키. 객체 키는 불변 |
+| 사진 저장 | OCI Object Storage, `ap-osaka-1`, 버킷 `diet-photos`(버전 관리 미사용), 이 버킷만 다루는 IAM 사용자의 S3 호환 키. 객체 키는 불변 |
 | 사진 전달 | 앱이 요청마다 권한을 확인하고 중계(`GET /api/photos/{id}?size=thumb\|full`). `Cache-Control: private, no-cache` + 불변 키 기반 `ETag`(`304 Not Modified`로 OCI GET 절감), 로그아웃 시 `Clear-Site-Data: "cache"` |
 | 아바타 | `GET /api/users/{id}/avatar`로 권한 중계(본인 + 현재 `trainer_links`로 연결된 상대방만 열람 가능). 교체·계정 삭제 시 `object_deletions`에 적재 |
 | 분석 | 같은 Go 프로세스 안 worker goroutine 2개 + Postgres 작업 테이블 |
@@ -70,8 +70,8 @@ Grafana로 관측 push.
 | 시각화 | 오늘 요약+목표, 주간·월간 추이, 점수·태그 통계(`jev_*`가 있는 식사 기준), 식사 캘린더. 목표는 trainer가 trainee별로 설정, 여럿이면 가장 최근 값 |
 | 보관 | 계정이 있는 동안. 계정 삭제 시 사진·아바타·식사·댓글·알림 삭제. 백업에는 14일까지 남는다 |
 | 스택 | Go(chi, `pgx/v5/stdlib`, `aws-sdk-go-v2/service/s3`, `google.golang.org/genai`, `github.com/go-webauthn/webauthn`, `golang.org/x/oauth2`), Jev는 `net/http`로 REST 직접 호출. SvelteKit adapter-static을 Go 바이너리에 embed |
-| 배포 | 서울 A1 `instance-20260614-2230`(132.145.95.123), docker compose: `app`, `postgres`(메이저 태그 고정), `caddy`, `alloy`. 포트 공개는 caddy(80/443)만 |
-| repo | private `Felix-LeeSM/diet`, public 이미지 `haradwaith/diet`(linux/arm64, BUILDPLATFORM 교차 컴파일) |
+| 배포 | 운영 호스트, docker compose: `app`, `postgres`(메이저 태그 고정), `caddy`, `alloy`. 포트 공개는 caddy(80/443)만 |
+| repo | public `Felix-LeeSM/diet`, public 이미지 `haradwaith/diet`(linux/arm64, BUILDPLATFORM 교차 컴파일) |
 | 관측 | Alloy → Flick 클러스터 Loki·vmsingle. `flick-drop-ops`에 서울 IP allowlist + basic auth 수집 Ingress |
 
 ### 3.1 사용자 설명(`description`) 대응 케이스
@@ -174,7 +174,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - 상태 변경 요청은 `Origin` 헤더가 `https://diet.makana.cc`인지 확인한다(CSRF).
 - 초대·인증 엔드포인트(`/invite/{token}`, WebAuthn 시작/검증, OAuth 시작/콜백)는 IP 기준 분당 요청 수를 제한(429, Caddy 뒤 신뢰할 수 있는 클라이언트 IP 헤더 사용)하고, OAuth `state`·PKCE와 WebAuthn challenge는 5분 만료 `HttpOnly` 서명 쿠키(1회용 nonce)로 CSRF·재사용을 막는다.
 - 업로드: 파일당 10 MB 이하, `image.DecodeConfig`로 긴 변 4096px 이하·리사이즈 후 단변 `280px` 이상 확인 후 디코드. JPEG·PNG만 받는다.
-- compose `mem_limit`: app 512m, postgres 512m, alloy 128m. 마인크래프트 Java(-Xmx2048M)와 함께 OOM을 피한다.
+- compose `mem_limit`: app 512m, postgres 512m, alloy 128m. 같은 호스트의 다른 프로세스가 사용할 메모리를 남긴다.
 - 로그에는 사용자 id·식사 id·작업 id·오류 코드만 쓴다. 표시 이름, 소셜 계정 정보(`subject`·힌트·이메일), 초대 토큰, 설명, 댓글, 사진 키는 쓰지 않는다.
 - 앱 키는 `diet-photos` 버킷 객체 읽기·쓰기·삭제만 가진다. 백업용 키는 `diet-backups` 객체 생성 전용으로 두고, 운영자 복구·검증(`ls`/복원)용 읽기 전용 자격증명은 분리한다.
 
@@ -185,12 +185,12 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 
 ### M0. 외부 준비 (repo 밖, 사용자·운영자 작업)
 
-1. Cloudflare에 `diet` A 레코드 → 132.145.95.123, DNS only → verify: `dig +short diet.makana.cc` 가 `132.145.95.123`
+1. Cloudflare에 `diet` A 레코드를 DNS only로 등록하고 `dig +short diet.makana.cc` 결과가 운영 환경의 호스트 주소와 일치하는지 확인한다.
 2. Gemini 결제 연결 Cloud 프로젝트, API 키, 예산 알림 $10 → verify: 결제 계정 연결 확인 후 사용자 데이터 없는 합성 요청으로 `generateContent(service_tier: "flex")` 호출 시 `usageMetadata.serviceTier == "flex"` 응답 확인
 3. Jev API 키(early access 승인), `1000px` 이미지 샘플을 포함한 `testdata/jev-image.json` 준비 → verify: `curl -fsS -H "Authorization: Bearer $TYPESAFE_API_KEY" -H "Content-Type: application/json" -H "TypeSafe-Danger-Zone-Images: true" https://api.typesafe.ai/v1/systemone --data-binary @testdata/jev-image.json` 이 200이고 `usage.input_tokens`와 조직 한도를 실측
 4. OCI `diet-photos`·`diet-backups` 버킷, IAM 사용자·정책(앱 키 / 백업 쓰기 키 / 복구·확인용 읽기 키), S3 호환 키, `diet-backups` 수명 규칙 14일 → verify: `aws s3 ls s3://diet-photos --endpoint-url $S3_ENDPOINT` 성공, 백업 쓰기 키로 `aws s3 rm`·`ls`가 AccessDenied
-5. Docker Hub `haradwaith`에 diet용 개인 토큰(권한 "Repo Read & Write", 만료일 설정), GitHub private repo `Felix-LeeSM/diet`와 `production` Environment secret → verify: `gh secret list -R Felix-LeeSM/diet --env production`
-   - 개인 토큰은 repo 단위로 좁혀지지 않아 `haradwaith/flick-*` 이미지에도 push할 수 있다(2026-12-02 사용자가 이 범위를 받아들임). 토큰은 `production` Environment에만 두고 이미지 publish job에서만 읽는다.
+5. Docker Hub `haradwaith`에 diet용 개인 토큰(권한 "Repo Read & Write", 만료일 설정), GitHub repo `Felix-LeeSM/diet`와 `production` Environment secret → verify: `gh secret list -R Felix-LeeSM/diet --env production`
+   - 개인 토큰은 다른 이미지에도 쓰기 권한이 있을 수 있다. `production` Environment에만 두고 이미지 발행 작업에서만 읽는다.
 6. Google OAuth 웹 클라이언트와 카카오 REST API 키에 운영·로컬 콜백 URL 등록([OAuth 콘솔·콜백 설정](../architecture/oauth-setup.md) 기준) → 운영 Client ID와 Secret을 GitHub `production` Environment secret(`OAUTH_GOOGLE_*`, `OAUTH_KAKAO_*`)에 등록 → verify: 운영 배포 후 Google·카카오 각각 인가 화면에서 콜백을 거쳐 연결된 계정으로 로그인되는지 확인(로컬 개발은 Vite `/api` 프록시 경유 `http://localhost:5173/api/auth/oauth/*/callback`)
 
 ### M1. 기반 (PR 1~2)
@@ -218,7 +218,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 1. SvelteKit 화면: 로그인(패스키·Google·Kakao)·초대 링크 수락(패스키/소셜 선택·기존 계정 연결)·로그인 수단 관리(패스키 추가/삭제·소셜 연결/해제), 하루 4칸 기록(사진 또는 설명만, 설명 입력 placeholder 4종 힌트, `+` 바로 기록, 아래로 쓸어내려 시트 닫기, trainee·trainer 화면 내부 용어·오류 코드 미노출), 식사 상세(분석 상태·정정·`failed` 설명 수정 재분석·댓글), 알림함, 시각화, 프로필, trainer 화면(담당 회원 `trainee` 초대 링크 포함), admin 화면 → verify: `pnpm -C web check && pnpm -C web lint && pnpm -C web test` + 320px/150%·200자 무공백 브라우저 폭 검증
 2. 브라우저 사진 축소(`1000px`)·회전 보정·HEIC 처리 → verify: `pnpm -C web test -- image-resize` (고정 EXIF 회전 샘플 포함)
 3. 운영 compose(`compose.yaml`: app·postgres(메이저 태그 고정)·caddy·alloy, mem_limit, caddy만 포트 공개), `Caddyfile` → verify: `docker compose config | grep -c 'published' ` 가 caddy의 2개뿐
-4. 배포 workflow(workflow_dispatch, production Environment, 첫 배포 시 `/opt/diet-preview`의 미리보기 Caddy가 실행 중이면 `cd /opt/diet-preview && docker compose down`으로 80/443 정리, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
+4. 배포 workflow(workflow_dispatch, production Environment, 첫 배포 시 미리보기 Caddy가 80/443을 점유하면 확인된 미리보기 프로젝트에서만 `docker compose down` 실행, SSH로 비밀 환경 파일 동기화 → `docker compose pull && up -d` → healthz) → verify: workflow 실행 후 `curl -fsS https://diet.makana.cc/healthz`
 5. 백업: 매일 03:00 KST 호스트 systemd timer로 `pg_dump` + `<key>.counts.json` → `diet-backups` 업로드, 실패 메트릭(`diet_backup_last_success_timestamp`) 26시간 경고 → verify: 다음 날 `aws s3 ls s3://diet-backups/` 에 당일 파일과 `.counts.json`
 6. 관측: `flick-drop-ops`에 수집 Ingress(서울 IP allowlist + basic auth), Alloy 설정, Grafana 패널(요청 수·지연, 작업 성공/실패, Flex→표준 전환, 월 비용, Object Storage GET 수) → verify: Grafana Explore에서 `{app="diet"}` 로그와 `diet_llm_cost_usd_month` 메트릭 조회
 7. 복구 리허설: `scripts/restore-check.sh <backup-key>` 작성 및 새 postgres 컨테이너 복원 후 `.counts.json`과 표 단위 행 수 비교 → verify: `scripts/restore-check.sh <backup-key>` 가 일치 출력
@@ -231,7 +231,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 | LLM 비용 폭주·오동작 | admin이 월 예산을 0으로 설정 → Jev·Gemini 새 호출 즉시 중단, 작업은 `budget_hold`로 보류 |
 | 데이터 손상 | 앱 중지 → 최근 `pg_dump`로 복원(최대 1일 손실). 단, 백업 시점(03:00 KST) 이후 삭제된 식사·계정의 사진은 객체 스토리지에서도 지워졌으므로 DB만 되살려도 복구되지 않는다 |
 | 관측 경로 문제 | `flick-drop-ops`에서 수집 Ingress 제거, diet compose에서 alloy 중지. 앱 동작에는 영향 없음 |
-| 서버 메모리 부족 | 마인크래프트 중지(`screen -S minecraft -X stuff "stop\r"`) 또는 app·postgres mem_limit 조정 |
+| 서버 메모리 부족 | 다른 서비스의 메모리 사용량을 확인하고 app·postgres mem_limit을 조정한다. |
 
 ## 7. 완료 조건 (DoD)
 
@@ -247,7 +247,7 @@ Gemini 정산액 = 실제 input_tokens × 처리 등급 입력 단가 + 실제 o
 - Jev: `1000px` 식단 사진 1~4장의 실제 `usage.input_tokens`와 조직별 요청 한도를 M0-3에서 실측해 Jev 예약 상한을 확정한다.
 - Gemini: `usageMetadata.serviceTier`와 `x-gemini-service-tier` 실제 응답 동작, 그리고 타임아웃 난 Flex 요청의 과금 여부를 M0-2·M2-4 전에 실제 호출로 확인한다(확인 전까지는 타임아웃 고아 예약을 보수적으로 정산).
 - OCI S3 호환 엔드포인트에서 `aws-sdk-go-v2/service/s3` 기본 요청 체크섬 동작 호환 여부를 M2-2 전에 스모크 테스트로 확인한다.
-- 서울 호스트(`instance-20260614-2230`, `132.145.95.123`)의 OCI 보안 목록 80/443 인바운드 및 TLS 인증서 발급은 프로토타입 공개 배포로 동작 확인 완료. 단, 현재 `/opt/diet-preview/compose.yaml`(`diet-preview-caddy`)이 80/443 포트를 점유 중이므로 M3-4 본 서비스 `compose.yaml` 기동 전에 반드시 `cd /opt/diet-preview && docker compose down`으로 먼저 내려야 한다.
+- 배포 전 운영 호스트의 80/443 인바운드와 TLS 발급을 확인한다. `docker ps`와 `docker inspect`로 미리보기 Caddy의 포트 점유와 프로젝트 디렉터리를 확인한 뒤 해당 프로젝트만 중지한다.
 - Google Cloud 청구월 기준 시간대와 앱의 KST 월 경계가 몇 시간 어긋난다. 대조는 월 단위 ±10%로만 본다.
 - Object Storage 무료 요청 한도(월 50,000회): `Cache-Control: private, no-cache` + `ETag` 기반 `304 Not Modified`로 OCI GET 호출을 줄이고, GET 수 패널이 40,000을 넘으면 서버 쪽 썸네일 캐시를 추가한다.
 - D-6 23:50에 올린 식사는 분석이 자정을 넘기면 정정 기간이 끝나 있다. 첫 버전은 이 한계를 받아들인다.
