@@ -85,10 +85,9 @@ editing.
   endpoint, never through a public or presigned bucket URL.
 - Do not publish container ports other than Caddy's 80/443; Docker-published
   ports bypass the host's iptables `INPUT` rules.
-- Before starting the production `compose.yaml` Caddy service on
-  `instance-20260614-2230` (SSH `haradwaith-minecraft`, `132.145.95.123`), stop
-  the prototype preview Caddy (`diet-preview-caddy`) occupying ports 80/443 by
-  running `cd /opt/diet-preview && docker compose down`.
+- Before starting Caddy in production, use `docker ps` to identify the owner
+  of ports 80/443. Confirm the preview project directory with `docker inspect`
+  and run `docker compose down` only there if the preview owns those ports.
 
 ## Development Principles
 

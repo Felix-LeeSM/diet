@@ -30,9 +30,8 @@ Secrets and variables:
   `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `BACKUP_S3_ACCESS_KEY_ID`,
   `BACKUP_S3_SECRET_ACCESS_KEY`. Non-secret variables there: `S3_ENDPOINT`,
   `S3_REGION`, `S3_PHOTOS_BUCKET`, `S3_BACKUPS_BUCKET`.
-- `DOCKERHUB_TOKEN` is a Docker Hub "Repo Read & Write" personal token for the
-  `haradwaith` account; it can push to every `haradwaith/*` repository,
-  including Flick's images. Read it only in the image publish job.
+- Treat `DOCKERHUB_TOKEN` as a credential that may grant access to multiple
+  repositories. Check its scope and read it only in the image publish job.
 - Never enable shell tracing around secrets. Do not add `pull_request_target`
   triggers.
 

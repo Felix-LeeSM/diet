@@ -128,7 +128,7 @@ export class DietStore {
 	passkeys = $state<PasskeyMethod[]>([
 		{ id: 'pk-1', label: 'iPhone · Face ID', addedAt: '2026-11-20' }
 	]);
-	oauth = $state<OauthLinks>({ google: 'jihoon.park@gmail.com', kakao: '' });
+	oauth = $state<OauthLinks>({ google: 'member@example.com', kakao: '' });
 	newPasskeyLabel = $state('');
 	inviteUsed = $state(false);
 	inviteExistingLoggedIn = $state(false);
@@ -1109,7 +1109,7 @@ export class DietStore {
 		} else {
 			this.oauth = {
 				...this.oauth,
-				[provider]: provider === 'google' ? 'jihoon.park@gmail.com' : 'Kakao 계정 연결됨'
+				[provider]: provider === 'google' ? 'member@example.com' : 'Kakao 계정 연결됨'
 			};
 			this.showCustomToast({
 				kind: 'ok',
@@ -1223,7 +1223,7 @@ export class DietStore {
 				? [{ id: `pk-${Date.now()}`, label: '내 기기 · 패스키', addedAt: TODAY_ISO }]
 				: [];
 		this.oauth = {
-			google: method === 'google' ? 'linked.google@gmail.com' : '',
+			google: method === 'google' ? 'linked@example.com' : '',
 			kakao: method === 'kakao' ? 'Kakao 계정 연결됨' : ''
 		};
 		this.authView = 'app';
@@ -1423,7 +1423,7 @@ export class DietStore {
 		this.items = createInitialBreakfastItems();
 		this.targets = { kcal: 2000, carb: 220, protein: 130, fat: 60 };
 		this.passkeys = [{ id: 'pk-1', label: 'iPhone · Face ID', addedAt: '2026-11-20' }];
-		this.oauth = { google: 'jihoon.park@gmail.com', kakao: '' };
+		this.oauth = { google: 'member@example.com', kakao: '' };
 		this.alertsTrainee = INITIAL_ALERTS_TRAINEE.map((a) => ({ ...a }));
 		this.alertsTrainer = INITIAL_ALERTS_TRAINER.map((a) => ({ ...a }));
 		this.alertsAdmin = INITIAL_ALERTS_ADMIN.map((a) => ({ ...a }));

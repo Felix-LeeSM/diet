@@ -14,8 +14,8 @@ status: stable
 
 | 제공자 | 콘솔 리소스 | 등록한 운영 콜백 URL |
 |---|---|---|
-| Google | `diet-516504` 프로젝트의 웹 클라이언트 `diet web` | `https://diet.makana.cc/api/auth/oauth/google/callback` |
-| 카카오 | `diet` 앱(`1675723`)의 대표 REST API 키, OpenID Connect 활성화 | `https://diet.makana.cc/api/auth/oauth/kakao/callback` |
+| Google | 운영 프로젝트의 웹 클라이언트 | `https://diet.makana.cc/api/auth/oauth/google/callback` |
+| 카카오 | 카카오 앱의 대표 REST API 키, OpenID Connect 활성화 | `https://diet.makana.cc/api/auth/oauth/kakao/callback` |
 
 - 서버의 `redirect_uri`는 해당 환경의 콘솔에 등록한 콜백 URL과 정확히 일치해야 한다.
 - 카카오의 Client ID는 대표 REST API 키 값이고, Client Secret은 해당 키 설정에서 확인한다.
@@ -28,7 +28,7 @@ status: stable
 | 제공자 | 로컬 전용 콘솔 리소스 | 등록한 로컬 콜백 URL |
 |---|---|---|
 | Google | `diet-local` 프로젝트의 웹 클라이언트 `diet local web` | `http://localhost:5173/api/auth/oauth/google/callback` |
-| 카카오 | `diet` 앱(`1675723`)의 REST API 키 `diet local` | `http://localhost:5173/api/auth/oauth/kakao/callback` |
+| 카카오 | 카카오 앱의 REST API 키 `diet local` | `http://localhost:5173/api/auth/oauth/kakao/callback` |
 
 - 로컬 전용 Client ID와 Secret은 Go 서버 프로세스에 환경 변수로 전달하고, 개발 DB에서 초대 링크 수락과 연결된 계정의 재로그인을 확인한다.
 - 카카오의 로컬 키와 운영 키는 같은 앱의 로그인·동의항목 설정을 공유한다.

@@ -13,9 +13,10 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CHROME_BIN = (
-    "/Users/felix/Library/Caches/ms-playwright/"
-    "chromium_headless_shell-1254/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+DEFAULT_CHROME_BIN = str(
+    Path.home()
+    / "Library/Caches/ms-playwright"
+    / "chromium_headless_shell-1254/chrome-headless-shell-mac-arm64/chrome-headless-shell"
 )
 
 
