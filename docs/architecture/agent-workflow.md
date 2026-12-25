@@ -28,7 +28,7 @@ user request
   -> find or create the milestone (M0-M3 in docs/plans/diet-mvp.md)
   -> find or create the issue
   -> define acceptance criteria
-  -> create a branch from latest main
+  -> create a linked worktree from origin/main
   -> implement within issue scope
   -> run local checks
   -> open PR
@@ -72,7 +72,7 @@ Every PR:
 - has exactly one `type:*`, at least one `area:*`, and exactly one `risk:*`
   label
 
-## Labels
+## Labels <a id="labels"></a>
 
 Families: `type:*` (`feature`, `bug`, `docs`, `chore`), `area:*`, `risk:*`
 (`low`, `medium`, `high`), `review:*` (`needed`, `approved`,
@@ -94,21 +94,56 @@ Path to label mapping:
   higher
 - `web/*` -> `area:web`; `docs/*` -> `area:docs`
 
-## Review Gate
+## Worktrees <a id="worktrees"></a>
 
-A single GitHub account cannot approve its own PR, so review is label based.
+Run `git worktree list` before starting work. From any checkout, run
+`scripts/worktree.sh chore/44-review-gate` with the actual issue branch.
+The helper validates an open milestone issue, fetches main and creates a
+sibling directory under `snailmail-worktrees/`. Use a separate linked
+worktree for each issue, including docs and CI work. Run checks in that
+directory. Never stash, reset or copy another worktree's changes into a PR.
+Push only the topic branch and open a PR against main.
 
-1. Spawn a separate read-only reviewer subagent with
-   `.agents/skills/pr-review/SKILL.md`.
-2. Post the result as a PR comment containing `## diet Subagent Review`,
-   `Decision: approve`, and `Head: <current PR head SHA>`.
-3. Apply `review:approved` after the approving comment;
-   `review:changes-requested` blocks merge.
+After merge, from a different checkout, verify the PR is merged, its head
+matches the worktree commit and `git status --short` is empty. Check for
+ignored local assets before `git worktree remove <path>`. Keep the worktree
+if any work remains. Never force removal.
 
-The main agent must not treat its own implementation pass as the review. A new
-commit invalidates the earlier comment; review the new head again. Until
-`scripts/ci/review-gate.sh` and its workflow exist, the maintainer checks these
-conditions by hand before merging.
+## Review Gate <a id="review-gate"></a>
+
+1. Open a draft with the template, matching milestone and issue, path labels
+   and `review:needed`. Every change goes through a PR, including urgent fixes.
+2. Run CI locally. Spawn a read-only local reviewer in a clean context using
+   `.agents/skills/pr-review/SKILL.md`. Never request the GitHub Codex bot.
+   The implementing agent cannot approve its own changes. On findings,
+   record `review:changes-requested`, fix, verify and request a fresh review.
+3. A maintainer records the independent verdict in a new PR comment. Its
+   first three nonempty lines must be `## snailmail Subagent Review`,
+   `Decision: approve` and `Head: <full current PR SHA>`. Include findings,
+   test evidence and residual risk. A later trusted review supersedes it.
+4. Mark ready after approval. Remove all review labels, then set only
+   `review:approved` strictly after the comment timestamp (wait one second).
+   After a new commit or edited review, repeat review and label application.
+   Resolve conversations and outstanding GitHub change requests.
+5. From the issue worktree run `scripts/merge.sh 45` with the actual PR
+   number. It checks main ancestry, successful CI and review status, live
+   metadata and the exact local head before squash merge. No direct push,
+   admin override, auto-merge or local branch deletion during merge.
+
+The server must require PRs, current main, resolved conversations and both
+`Checks` and `Review gate` from GitHub Actions including for admins.
+The native approval count is zero for a single maintainer. As in flick-drop,
+the gate verifies the maintainer's attestation, not the reviewer's identity.
+An owner, member or collaborator must post the verdict. The workflow uses
+default-branch code with no PR checkout. The initial validator is pinned
+by digest for the exact main commit before installation. PR workflows can
+change their own YAML, so review workflow edits as high risk. Fork tokens
+may lack status write access. Never grant them secrets or bypass the gate.
+
+The validator requires `risk:high` and `area:security` for gate, merge
+helper and reviewer skill changes, and `risk:high` with a real size
+exception above 10 files or 500 lines. CI tests the validator with synthetic
+PRs. PR events, reviews and PR comments refresh the commit status.
 
 ## Work Notes
 
